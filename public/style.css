@@ -346,3 +346,44 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
 /* ultralargos e telas largas mas baixas (2560×1080, 3840×1080): limita pela altura */
 @media (min-width: 2300px) and (max-height: 1200px) { body.rk { zoom: 1.25; } }
 @media (min-width: 2300px) and (max-height: 1000px) { body.rk { zoom: 1.05; } }
+
+/* celular: os botões do alto rolam junto com a página (fixos cobriam o conteúdo) e a lista não corta o nome */
+@media (max-width: 640px) { .rk-admin { position: absolute; } }
+@media (max-width: 480px) { .rk-linha .nv { display: none; } }
+
+/* janelas (Meu perfil, Painel de controle) ficam acima do botão de tema e dos avisos; campo de mês com o mesmo estilo dos outros */
+.overlay { z-index: 80; }
+#toast { z-index: 90; }
+.modal { max-height: calc(100dvh - 24px); }
+input[type=month] { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); color: var(--ink); min-width: 0; }
+
+/* janelas no celular: nunca mais largas que a tela; o que não couber (tabelas, abas) rola dentro da janela */
+.overlay { grid-template-columns: minmax(0, 1fr); }
+.modal { min-width: 0; }
+.m-body { min-width: 0; }
+@media (max-width: 640px) {
+  .overlay { padding: 8px; }
+  .m-head { padding: 12px 14px 0; }
+  .m-tabs { padding: 8px 10px 0; }
+  .m-body { padding: 14px; }
+  .m-body table { display: block; overflow-x: auto; }
+}
+.lista { grid-template-columns: minmax(0, 1fr); }
+.mmss > input, .notas > *, .grid2 > * { min-width: 0; }
+@media (max-width: 640px) {
+  .btn { white-space: normal; text-align: center; }
+  .row.end { justify-content: stretch; }
+  .row.end > .btn { flex: 1 1 auto; }
+  .m-body .row { min-width: 0; }
+  .m-body .row > .row { flex: 1 1 100%; }
+  .m-body .row > .row > .btn { flex: 1 1 auto; }
+}
+@media (max-width: 480px) { .notas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.split > * { min-width: 0; }
+@media (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .rk-admin .btn { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (max-width: 380px) { .rk-linha { gap: 8px; } .rk-linha .av { --s: 32px !important; } .rk-linha b { font-size: .95em; } }
+@media (max-width: 640px) {
+  .rk-admin .rtxt { display: none; }
+  .rk-admin .btn { padding: 8px 12px; font-size: 18px; line-height: 1; min-width: 44px; min-height: 40px; }
+}

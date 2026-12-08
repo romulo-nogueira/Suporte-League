@@ -522,11 +522,14 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
   /* ---------- início ---------- */
   /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
   function botoesNoPainel(user) {
-    const minhaArea = h('button', { class: 'btn primary', onclick: () => location.assign('/area') }, '👤 Minha área');
-    const sair = h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + (user && user.nome) + ')');
+    // no celular só o ícone aparece (o texto some via CSS); title/aria-label mantêm o significado
+    const rot = (ic, txt, extra) => [h('span', { 'aria-hidden': 'true' }, ic), h('span', { class: 'rtxt' }, ' ' + txt)];
+    const minhaArea = h('button', { class: 'btn primary', title: 'Minha área', 'aria-label': 'Minha área', onclick: () => location.assign('/area') }, rot('👤', 'Minha área'));
+    const nomeSair = 'Sair (' + (user && user.nome) + ')';
+    const sair = h('button', { class: 'btn', title: nomeSair, 'aria-label': nomeSair, onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, rot('🚪', nomeSair));
     // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },
-      user && user.papel === 'admin' ? h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle') : minhaArea,
+      user && user.papel === 'admin' ? h('button', { class: 'btn primary', title: 'Painel de controle', 'aria-label': 'Painel de controle', onclick: abrirAdmin }, rot('⚙️', 'Painel de controle')) : minhaArea,
       user ? sair : ''));
   }
   api('GET', '/me').then(r => {
