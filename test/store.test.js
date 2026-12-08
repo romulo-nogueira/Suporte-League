@@ -26,6 +26,8 @@ async function cenarios(nome, driver) {
   assert.ok(!(await s.existeAdmin()), t('sem admin no início'));
   const adm = await s.criarUsuario({ nome: 'Chefe', usuario: 'Chefe', senha: 'segredo1' }, 'admin');
   assert.ok(adm.user && await s.existeAdmin(), t('cria admin'));
+  assert.ok(await s.definirNomeAdmin('Romulo Nogueira') && !(await s.definirNomeAdmin('Romulo Nogueira')), t('nome do admin muda só quando difere'));
+  assert.strictEqual((await s.userById(adm.user.id)).nome, 'Romulo Nogueira', t('nome do admin gravado'));
   const ana = (await s.criarUsuario({ nome: 'Ana Souza', usuario: 'ana', senha: 'abc123', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
   assert.ok(ana && ana.id, t('cria atendente'));
   assert.ok((await s.criarUsuario({ nome: 'Outra Ana', usuario: 'ANA', senha: 'abc123' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));

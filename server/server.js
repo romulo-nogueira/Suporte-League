@@ -1,7 +1,7 @@
 'use strict';
 /* Servidor: site estático + API JSON. Node 20+.
  * Armazenamento: MONGODB_URI definida → MongoDB (MONGODB_DB, padrão "ranking"); senão arquivo JSON em DATA_DIR.
- * Variáveis: PORT (3000) · ADMIN_USER (admin) · ADMIN_PASSWORD (1ª execução; se vazia gera uma e mostra no console)
+ * Variáveis: PORT (3000) · ADMIN_USER (admin) · ADMIN_NOME (nome exibido do admin) · ADMIN_PASSWORD (1ª execução; se vazia gera uma e mostra no console)
  *            RANKING_TOKEN (opcional: painel só abre com ?t=TOKEN) · COOKIE_SECURE=1 (atrás de HTTPS) · TRUST_PROXY=1 (atrás de proxy) */
 const http = require('http');
 const fs = require('fs');
@@ -199,7 +199,7 @@ async function garantirAdmin() {
   if (await store.existeAdmin()) return;
   const senha = process.env.ADMIN_PASSWORD || crypto.randomBytes(5).toString('hex');
   const login = process.env.ADMIN_USER || 'admin';
-  const r = await store.criarUsuario({ nome: 'Administrador', usuario: login, senha, avatar: { emoji: '🛡️', cor: '#13315C' } }, 'admin');
+  const r = await store.criarUsuario({ nome: (process.env.ADMIN_NOME || 'Administrador').trim(), usuario: login, senha, avatar: { emoji: '🛡️', cor: '#13315C' } }, 'admin');
   if (r.erro) throw new Error('Não foi possível criar o administrador: ' + r.erro);
   console.log(`\n  Administrador criado. Usuário: ${login}   Senha: ${process.env.ADMIN_PASSWORD ? '(a de ADMIN_PASSWORD)' : senha}\n${process.env.ADMIN_PASSWORD ? '' : '  (guarde a senha; ela não será mostrada de novo)\n'}`);
 }
@@ -209,6 +209,7 @@ async function start() {
   server.listen(PORT, () => console.log(`Suporte League no ar: http://localhost:${PORT} (conectando ao armazenamento…)`));
   store = await Store.abrir();
   await garantirAdmin();
+  if (process.env.ADMIN_NOME && await store.definirNomeAdmin(process.env.ADMIN_NOME)) console.log(`Nome do administrador ajustado para "${process.env.ADMIN_NOME.trim()}".`);
   console.log(`Armazenamento: ${store.tipo}${process.env.MONGODB_URI ? ` (banco "${process.env.MONGODB_DB || 'ranking'}")` : ''}`);
   if (!SECURE && process.env.NODE_ENV === 'production') console.warn('Aviso: defina COOKIE_SECURE=1 quando o site estiver em HTTPS.');
 }
