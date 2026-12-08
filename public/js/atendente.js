@@ -168,7 +168,7 @@
       }));
 
       alvo.replaceChildren(topo, bannerFesta(novidades(d)),
-        h('div', { class: 'sec' }, 'Resumo'), kpis, h('div', { style: 'margin-top:12px' }, nivelCard), h('div', { class: 'duas', style: 'margin-top:12px' }, sequenciaCard(d.sequencia, ultimo), bonusCard(d.bonusMes)), h('div', { style: 'margin-top:12px' }, missaoCard(d.missao)),
+        h('div', { class: 'sec' }, 'Resumo'), kpis, h('div', { style: 'margin-top:12px' }, nivelCard), h('div', { class: 'duas', style: 'margin-top:12px' }, sequenciaCard(d.sequencia, ultimo), bonusCard(d.bonusMes)), h('div', { style: 'margin-top:12px' }, missaoCard(d.missao)), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)),
         ultimo.trava ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `No dia ${dataBR(ultimo.data)} o CSAT ficou abaixo de ${nf(metas.travaCsatMin, 1)}: TMA e Produtividade valeram metade.`) : '',
         h('div', { class: 'sec' }, `Indicadores do último dia lançado (${dataBR(ultimo.data)})`), inds,
         h('div', { class: 'sec' }, 'Evolução diária (pontos por dia)'), h('div', { class: 'card' }, grafico(d.evolucao, metas.teto)),

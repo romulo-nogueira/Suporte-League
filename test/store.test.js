@@ -130,6 +130,26 @@ async function cenarios(nome, driver) {
   assert.ok((await s.excluirMissao(ms.id)).ok && (await s.listarBonus({})).length === bonusAntes && !(await s.listarMissoes()).length, t('excluir desfaz o bônus e remove a missão'));
   assert.ok((await s.definirStatusMissao('nao-existe', 'cumprida')).erro, t('missão inexistente'));
 
+  // mural do time
+  const anaM = await s.userByLogin('ana'), admM = { id: 'admM-x', papel: 'admin' };
+  assert.ok((await s.criarComentario(anaM, '   ')).erro && (await s.criarComentario(anaM, 'x'.repeat(141))).erro, t('recado vazio ou longo é recusado'));
+  const rc = (await s.criarComentario(anaM, '  Bora   time!\n  ')).comentario;
+  assert.ok(rc.texto === 'Bora time!' && !rc.destaque, t('recado limpo e sem destaque'));
+  for (let i = 0; i < 4; i++) await s.criarComentario(anaM, 'r' + i);
+  assert.ok((await s.criarComentario(anaM, 'a mais')).erro, t('limite de 5 recados por dia'));
+  const lm = await s.listarComentarios();
+  assert.ok(lm.length === 5 && lm[0].autor.nome === anaM.nome, t('lista com o autor, mais recente primeiro'));
+  assert.ok((await s.destacarComentario(rc.id, true)).comentario.destaque, t('destaca o recado'));
+  const biaM = await s.userByLogin('bia');
+  assert.ok((await s.excluirComentario(rc.id, biaM)).proibido, t('colega não apaga recado alheio'));
+  assert.ok((await s.excluirComentario(rc.id, admM)).ok, t('administrador apaga qualquer recado'));
+  assert.ok((await s.excluirComentario(lm.find(c => c.id !== rc.id).id, anaM)).ok, t('autor apaga o próprio recado'));
+  const cx = (await s.criarUsuario({ nome: 'Caio Mural', usuario: 'caio', senha: 'abc123' })).user;
+  await s.criarComentario(await s.userByLogin('caio'), 'oi');
+  await s.excluirAtendente(cx.id);
+  assert.ok(!(await s.listarComentarios()).some(c => c.autor.nome === 'Caio Mural') && (await s.d.listComentarios()).every(c => c.userId !== cx.id), t('excluir atendente apaga os recados dele'));
+  for (const c of await s.d.listComentarios()) await s.d.deleteComentario(c.id);
+
   // reabrir (persistência)
   await driver.close();
   return s;

@@ -43,7 +43,7 @@
     return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
   }
 
-  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast, abrirPerfil };
+  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast, abrirPerfil, muralCard };
 
   /* ---------- login ---------- */
   function telaLogin() {
@@ -75,7 +75,7 @@
   /* ---------- modal de administração ---------- */
   function abrirAdmin() {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['atend', 'Atendentes']];
+    const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -85,7 +85,7 @@
         h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     const render = {
-      lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, atend: abaAtendentes
+      lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
@@ -94,6 +94,43 @@
     }
     document.body.append(ov);
     ir('lanc');
+  }
+
+  /* ---------- mural do time: escrever e apagar os próprios recados (moderar = true: o administrador destaca e apaga qualquer um) ---------- */
+  function tempoAtras(iso) {
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    if (min < 1) return 'agora'; if (min < 60) return 'há ' + min + ' min';
+    const hh = Math.round(min / 60); if (hh < 24) return 'há ' + hh + ' h';
+    const dd = Math.round(hh / 24); return dd === 1 ? 'ontem' : 'há ' + dd + ' dias';
+  }
+  function muralCard(moderar) {
+    const lista = h('div', { class: 'mural-lista' }), msg = h('p', { class: 'err', role: 'alert' });
+    const txt = h('textarea', { maxlength: '140', rows: '2', placeholder: 'Deixe um recado para o time (até 140 caracteres)', 'aria-label': 'Recado' });
+    const cont = h('span', { class: 'muted' }, '0/140');
+    txt.addEventListener('input', () => { cont.textContent = txt.value.length + '/140'; });
+    const publicar = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      msg.textContent = '';
+      try { await api('POST', '/comentarios', { texto: txt.value }); txt.value = ''; cont.textContent = '0/140'; toast('Recado publicado.'); await carrega(); }
+      catch (e) { msg.textContent = e.message; }
+    } }, 'Publicar');
+    async function carrega() {
+      try {
+        const { comentarios } = await api('GET', '/comentarios');
+        lista.replaceChildren(...(comentarios.length ? comentarios.map(c => h('div', { class: 'recado' + (c.destaque ? ' fixo' : '') },
+          avatar({ nome: c.autor.nome, avatar: c.autor.avatar }, 38),
+          h('div', { class: 'recado-corpo' },
+            h('div', { class: 'recado-topo' }, h('b', {}, c.autor.nome), c.autor.papel === 'admin' ? h('span', { class: 'recado-selo' }, 'supervisão') : '', c.destaque ? h('span', { class: 'recado-estrela' }, '⭐ destaque') : '', h('span', { class: 'muted' }, tempoAtras(c.criadoEm))),
+            h('p', { class: 'recado-texto' }, c.texto),
+            (moderar || c.meu) ? h('div', { class: 'row', style: 'gap:12px;margin-top:4px' },
+              moderar ? h('button', { class: 'btn', type: 'button', onclick: async () => { try { await api('POST', '/admin/comentarios/' + c.id + '/destaque', { destaque: !c.destaque }); await carrega(); } catch (e) { msg.textContent = e.message; } } }, c.destaque ? 'Tirar destaque' : '⭐ Destacar') : '',
+              h('button', { class: 'link-excluir', type: 'button', onclick: async () => { if (!confirm('Apagar este recado?')) return; try { await api('DELETE', '/comentarios/' + c.id); await carrega(); } catch (e) { msg.textContent = e.message; } } }, 'Apagar')) : ''))) : [h('p', { class: 'muted' }, 'Nenhum recado ainda. Seja o primeiro!')]));
+      } catch (e) { lista.replaceChildren(h('p', { class: 'err' }, e.message)); }
+    }
+    carrega();
+    return h('div', { class: moderar ? '' : 'card' },
+      h('b', {}, '💬 Mural do time'),
+      h('p', { class: 'muted', style: 'margin:4px 0 8px' }, moderar ? 'Recados do time. Os destacados ficam fixos no ranking; os demais aparecem por 7 dias.' : 'Seu recado aparece no painel do ranking com o seu nome. O administrador pode destacar os melhores.'),
+      txt, h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-top:6px' }, cont, publicar), msg, lista);
   }
 
   /* ---------- modal "Meu perfil": o próprio usuário troca avatar e senha ---------- */
