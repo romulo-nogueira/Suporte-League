@@ -309,3 +309,18 @@ body.rk main { position: relative; z-index: 1; }
 @keyframes esteiraExplode { 0% { transform: scale(1); } 35% { transform: scale(1.22); box-shadow: 0 0 0 10px color-mix(in srgb, #F5B700 30%, transparent), 0 0 26px #F5B700; } 100% { transform: scale(1); } }
 .esteira.estatica .esteira-janela { height: auto; -webkit-mask-image: none; mask-image: none; }
 .esteira.estatica .esteira-trilho { position: static; flex-wrap: wrap; padding: 0 18px; white-space: normal; }
+
+/* mural do time */
+.mural-lista { display: grid; gap: 10px; margin-top: 10px; }
+.recado { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+.recado .av { flex: none; }
+.recado-corpo { min-width: 0; flex: 1; }
+.recado-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .9em; }
+.recado-topo .muted { margin-left: auto; font-size: .85em; }
+.recado-texto { margin: 3px 0 0; line-height: 1.35; overflow-wrap: anywhere; }
+.recado-selo { font-size: .72em; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }
+.recado-estrela { font-size: .78em; font-weight: 800; color: #B26A00; }
+.recado.fixo { border-color: #D9A400; background: linear-gradient(135deg, color-mix(in srgb, #F5B700 18%, var(--card)), var(--card) 75%); box-shadow: 0 0 0 2px color-mix(in srgb, #F5B700 25%, transparent); }
+.recado.fixo .recado-texto { font-size: 1.08em; font-weight: 650; }
+textarea { font: inherit; color: inherit; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: var(--card); }
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

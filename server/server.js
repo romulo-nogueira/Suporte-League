@@ -100,6 +100,23 @@ async function api(req, res, url) {
     return json(res, 200, r);
   }
 
+  /* mural do time: qualquer pessoa logada lê, escreve e apaga os próprios recados (o administrador apaga qualquer um) */
+  if (url.pathname === '/api/comentarios' || url.pathname.startsWith('/api/comentarios/')) {
+    const u = await usuarioLogado(req);
+    if (!u) throw erro(401, 'Sessão expirada. Entre novamente.');
+    if (rota === 'GET /api/comentarios') return json(res, 200, { comentarios: (await store.listarComentarios()).slice(0, 40).map(c => ({ id: c.id, texto: c.texto, destaque: c.destaque, criadoEm: c.criadoEm, autor: c.autor, meu: c.userId === u.id })) });
+    if (rota === 'POST /api/comentarios') {
+      const r = await store.criarComentario(u, (await corpo(req)).texto);
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'DELETE' && url.pathname.startsWith('/api/comentarios/')) {
+      const r = await store.excluirComentario(url.pathname.split('/')[3], u);
+      if (r.erro) throw erro(r.proibido ? 403 : 404, r.erro);
+      return json(res, 200, r);
+    }
+  }
+
   /* quem está logado (atendente ou administrador) abre o painel de ranking pelo botão, sem precisar saber o token */
   if (rota === 'GET /api/ranking-link') {
     if (!await usuarioLogado(req)) throw erro(401, 'Sessão expirada. Entre novamente.');
@@ -137,6 +154,11 @@ async function api(req, res, url) {
     if (rota === 'POST /api/admin/missoes') {
       const r = await store.salvarMissao(null, await corpo(req));
       if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
+    if (req.method === 'POST' && /^comentarios\/[^/]+\/destaque$/.test(p)) {
+      const r = await store.destacarComentario(p.split('/')[1], !!(await corpo(req)).destaque);
+      if (r.erro) throw erro(404, r.erro);
       return json(res, 200, r);
     }
     if (p.startsWith('missoes/')) {

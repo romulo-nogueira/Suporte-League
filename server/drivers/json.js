@@ -13,6 +13,7 @@ class JsonDriver {
     this.db = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : { users: [], configs: [], entries: [], bonus: [] };
     if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
     if (!this.db.missoes) this.db.missoes = [];   // ... e antes das missões extras
+    if (!this.db.comentarios) this.db.comentarios = [];   // ... e do mural
     this._save();
   }
   _save() {
@@ -76,7 +77,16 @@ class JsonDriver {
   }
   async deleteMissao(id) { this.db.missoes = this.db.missoes.filter(m => m.id !== id); this._save(); }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [] }; this._save(); }
+  /** Mural: { id, userId, texto, destaque, criadoEm } */
+  async listComentarios() { return this.db.comentarios.map(c => ({ ...c })); }
+  async saveComentario(c) {
+    const i = this.db.comentarios.findIndex(x => x.id === c.id);
+    if (i >= 0) this.db.comentarios[i] = c; else this.db.comentarios.push(c);
+    this._save();
+  }
+  async deleteComentario(id) { this.db.comentarios = this.db.comentarios.filter(c => c.id !== id); this._save(); }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;

@@ -41,6 +41,13 @@ async function missoesExtras(store, hojeStr) {
     .map(m => ({ id: m.id, titulo: m.titulo, descricao: m.descricao, bonus: m.bonus, inicio: m.inicio, fim: m.fim, status: m.status, encerrada: m.status === 'andamento' && m.fim < hojeStr, futura: m.inicio > hojeStr }));
 }
 
+/** Mural público: até 3 recados em destaque + os mais recentes dos últimos 7 dias. Só texto, nome e avatar de quem escreveu. */
+async function muralPublico(store, hojeStr) {
+  const todos = await store.listarComentarios(), limite = addDias(hojeStr, -7);
+  const fmt = c => ({ id: c.id, texto: c.texto, destaque: c.destaque, criadoEm: c.criadoEm, nome: c.autor.nome, avatar: c.autor.avatar, admin: c.autor.papel === 'admin' });
+  return [...todos.filter(c => c.destaque).slice(0, 3), ...todos.filter(c => !c.destaque && c.criadoEm.slice(0, 10) >= limite).slice(0, 5)].map(fmt);
+}
+
 async function painelAtendente(store, userId, mes) {
   const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id);
   const hojeStr = hoje();
@@ -103,7 +110,7 @@ async function painelAtendente(store, userId, mes) {
   };
 }
 
-/** Painel público: só nome, avatar e PONTOS. Mostra o top 5, o destaque do dia, as maiores evoluções e o andamento
+/** Painel público: só nome, avatar e PONTOS. Mostra o top 5, o mural de recados, as maiores evoluções e o andamento
  *  da missão do time (só contagens); nunca indicadores, notas ou a parte de baixo da tabela. */
 async function painelRanking(store, mes) {
   const ativos = new Map((await store.listarAtendentes()).filter(u => u.ativo).map(u => [u.id, u]));
@@ -121,14 +128,8 @@ async function painelRanking(store, mes) {
   const ordenado = [...P].filter(([id]) => ativos.has(id)).map(([id, v]) => [id, v.total]).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]);
   const top = ordenado.slice(0, 5).map(([id, p]) => pessoa(id, { pos: 1 + ordenado.filter(x => x[1] > p).length, pontos: p, nivel: { nome: nivelDe(p).atual.nome, cor: nivelDe(p).atual.cor } }));
 
-  // destaque do dia: maior pontuação na data mais recente com lançamentos (até 3 em caso de empate)
   const datas = [...new Set(todas.map(e => e.data))].sort();
-  let destaque = null;
   const ultima = datas[datas.length - 1];
-  if (ultima) {
-    const dia = todas.filter(e => e.data === ultima), max = Math.max(...dia.map(e => e.total));
-    destaque = { data: ultima, pessoas: dia.filter(e => e.total === max).slice(0, 3).map(e => pessoa(e.userId, { pontos: e.total })) };
-  }
 
   // ranking do dia anterior (esteira): último dia com lançamentos ANTES de hoje; pontos do dia, do melhor para o pior
   const dAnt = datas.filter(x => x < hojeStr).pop();
@@ -147,7 +148,7 @@ async function painelRanking(store, mes) {
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
   const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, destaque, ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
+  return { mes, atualizadoEm: ultima || null, top, mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };

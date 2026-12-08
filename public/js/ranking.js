@@ -165,6 +165,23 @@
     esteiraRaf = requestAnimationFrame(quadro);
   }
 
+  /* ---------- mural do time: recados em destaque (fixados pelo administrador) e os mais recentes ---------- */
+  function tempo(iso) {
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    if (min < 1) return 'agora'; if (min < 60) return 'há ' + min + ' min';
+    const hh = Math.round(min / 60); if (hh < 24) return 'há ' + hh + ' h';
+    const dd = Math.round(hh / 24); return dd === 1 ? 'ontem' : 'há ' + dd + ' dias';
+  }
+  function mural(lista) {
+    return h('div', { class: 'card entra mural', style: '--e:1.7s' }, h('h2', {}, '💬 Mural do time'),
+      lista && lista.length ? h('div', { class: 'mural-lista' }, lista.map(c => h('div', { class: 'recado' + (c.destaque ? ' fixo' : '') },
+        avatar(c, 38),
+        h('div', { class: 'recado-corpo' },
+          h('div', { class: 'recado-topo' }, h('b', {}, c.nome), c.admin ? h('span', { class: 'recado-selo' }, 'supervisão') : '', c.destaque ? h('span', { class: 'recado-estrela', title: 'Em destaque' }, '⭐ destaque') : '', h('span', { class: 'muted' }, tempo(c.criadoEm))),
+          h('p', { class: 'recado-texto' }, c.texto)))))
+        : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Ainda não há recados. Entre em “Minha área” para deixar o primeiro!'));
+  }
+
   function desenha(d) {
     const resto = d.top.slice(3);
     $.replaceChildren(
@@ -175,8 +192,7 @@
         resto.length ? h('div', { class: 'card rk-lista' }, resto.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:1.3s` }, h('b', { class: 'pos' }, p.pos + 'º'), avatar(p, 40), h('span', { class: 'nm' }, p.nome), h('span', { class: 'nv', style: `color:${p.nivel.cor}` }, '◆ ' + p.nivel.nome), h('b', {}, nf(p.pontos) + ' pts')))) : '',
         esteira(d.ontem)),
       h('div', { class: 'rk-duas' },
-        h('div', { class: 'card entra brilha', style: '--e:1.7s' }, h('h2', {}, h('span', { class: 'estrela' }, '⭐'), ' Destaque do dia'), d.destaque ? h('div', {}, h('p', { class: 'muted' }, dataBR(d.destaque.data)),
-          d.destaque.pessoas.map(p => h('div', { class: 'rk-linha' }, h('span', { class: 'pulsa' }, avatar(p, 44)), h('span', { class: 'nm' }, p.nome), h('b', {}, nf(p.pontos) + ' pts')))) : h('p', { class: 'muted' }, 'Sem lançamentos ainda.')),
+        mural(d.mural),
         missaoCard(d.missao),
         h('div', { class: 'card entra', style: '--e:2.1s' }, h('h2', {}, '📈 Maiores evoluções'), h('p', { class: 'muted' }, 'Últimos 7 dias contra os 7 anteriores, cada um contra a própria média.'),
           d.evolucao.length ? d.evolucao.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:2.4s` }, avatar(p, 44), h('span', { class: 'nm' }, p.nome), h('b', { class: 'good' }, h('span', { class: 'seta' }, '▲'), ' +' + nf(p.delta) + ' pts/dia'))) : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Aparece quando houver pelo menos duas semanas de dados.'))));

@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const Scoring = require('../public/js/scoring.js');
 
+const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -85,6 +86,7 @@ class Store {
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
     for (const e of await this.d.listEntries({ userId: u.id })) await this.d.deleteEntry(e.data, u.id);
     for (const b of await this.d.listBonus({ userId: u.id })) await this.d.deleteBonus(b.id);
+    for (const c of await this.d.listComentarios()) if (c.userId === u.id) await this.d.deleteComentario(c.id);
     await this.d.deleteUser(u.id);
     return { ok: true };
   }
@@ -214,6 +216,42 @@ class Store {
     if (!m) return { erro: 'Missão não encontrada.' };
     for (const b of m.bonusIds || []) await this.d.deleteBonus(b);
     await this.d.deleteMissao(id);
+    return { ok: true };
+  }
+
+  /* ----- mural do time: recados curtos de atendentes e do administrador -----
+   * O administrador decide quais ficam em destaque e pode apagar qualquer recado; cada pessoa apaga os próprios. */
+  /** Mais recentes primeiro, já com o autor ({ nome, avatar, papel }); some o recado de quem foi desativado. */
+  async listarComentarios() {
+    const autores = new Map((await this.d.listUsers()).filter(u => u.ativo).map(u => [u.id, u]));
+    return (await this.d.listComentarios()).filter(c => autores.has(c.userId)).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+      .map(c => { const u = autores.get(c.userId); return { ...c, autor: { nome: u.nome, avatar: u.avatar, papel: u.papel } }; });
+  }
+  async criarComentario(user, texto) {
+    const t = String(texto || '').replace(/\s+/g, ' ').trim();
+    if (!t) return { erro: 'Escreva um recado.' };
+    if (Array.from(t).length > COMENTARIO_MAX) return { erro: `No máximo ${COMENTARIO_MAX} caracteres.` };
+    if (user.papel !== 'admin') {
+      const desde = new Date(Date.now() - 864e5).toISOString();
+      if ((await this.d.listComentarios()).filter(c => c.userId === user.id && c.criadoEm > desde).length >= COMENTARIO_POR_DIA) return { erro: `Limite de ${COMENTARIO_POR_DIA} recados por dia.` };
+    }
+    const c = { id: crypto.randomUUID(), userId: user.id, texto: t, destaque: false, criadoEm: new Date().toISOString() };
+    await this.d.saveComentario(c);
+    return { comentario: c };
+  }
+  async destacarComentario(id, destaque) {
+    const c = (await this.d.listComentarios()).find(x => x.id === id);
+    if (!c) return { erro: 'Recado não encontrado.' };
+    c.destaque = !!destaque;
+    await this.d.saveComentario(c);
+    return { comentario: c };
+  }
+  /** Apaga o recado se for do próprio usuário ou se ele for administrador. */
+  async excluirComentario(id, user) {
+    const c = (await this.d.listComentarios()).find(x => x.id === id);
+    if (!c) return { erro: 'Recado não encontrado.' };
+    if (user.papel !== 'admin' && c.userId !== user.id) return { erro: 'Você só pode apagar os seus recados.', proibido: true };
+    await this.d.deleteComentario(id);
     return { ok: true };
   }
 }
