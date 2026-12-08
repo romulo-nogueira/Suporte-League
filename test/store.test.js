@@ -150,6 +150,20 @@ async function cenarios(nome, driver) {
   assert.ok(!(await s.listarComentarios()).some(c => c.autor.nome === 'Caio Mural') && (await s.d.listComentarios()).every(c => c.userId !== cx.id), t('excluir atendente apaga os recados dele'));
   for (const c of await s.d.listComentarios()) await s.d.deleteComentario(c.id);
 
+  // demonstração: carrega 20 fictícios e remove só eles
+  const Demo = require('../server/demo.js');
+  assert.ok((await Demo.carregarDemo(s)).erro, t('demo recusa usuário que já existe (ana)'));
+  const anaReal = await s.userByLogin('ana');
+  await s.d.deleteUser(anaReal.id);
+  const reais = (await s.listarAtendentes()).length;
+  const cd = await Demo.carregarDemo(s);
+  assert.ok(cd.ok && cd.criados === 20 && cd.senha, t('demo carrega 20 atendentes'));
+  assert.strictEqual((await s.listarAtendentes()).length, reais + 20, t('demo soma 20 atendentes'));
+  assert.ok((await Demo.carregarDemo(s)).erro, t('demo não carrega duas vezes'));
+  assert.ok((await s.listarAtendentes()).filter(a => a.demo).length === 20 && (await s.d.listComentarios()).length === 5, t('demo marcada, com recados'));
+  assert.ok((await Demo.removerDemo(s)).removidos === 20 && (await s.listarAtendentes()).length === reais && !(await s.d.listComentarios()).length, t('remover demo apaga só os fictícios e os recados'));
+  await s.d.saveUser(anaReal);
+
   // reabrir (persistência)
   await driver.close();
   return s;

@@ -37,7 +37,7 @@ class Store {
   close() { return this.d.close(); }
 
   /* ----- usuários ----- */
-  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar }; }
+  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }

@@ -400,7 +400,7 @@
     function desenhaLista() {
       f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { A.sel = null; desenhaForm(); desenhaLista(); } }, '+ Novo atendente'),
         ...A.lista.map(a => h('button', { type: 'button', 'aria-current': String(a.id === A.sel), onclick: () => { A.sel = a.id; desenhaForm(); desenhaLista(); } },
-          avatar(a, 30), h('span', { class: 'nm' }, a.nome), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'))));
+          avatar(a, 30), h('span', { class: 'nm' }, a.nome), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
     }
     function desenhaAvatar() {
       f.prev.replaceChildren(avatar({ nome: f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
@@ -450,7 +450,23 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
 
     f.lista = h('div', { class: 'lista' }); f.form = h('div');
     await carregar();
-    root.replaceChildren(h('div', { class: 'split' }, f.lista, f.form));
+    // dados fictícios para apresentar a ferramenta (só eles são apagados em "Remover demonstração")
+    const temDemo = A.lista.some(a => a.demo);
+    f.demo = h('p', { class: 'muted', role: 'status', style: 'margin:0' }, temDemo
+      ? 'Há atendentes de demonstração (fictícios) carregados. Remover não afeta os atendentes reais.'
+      : 'Para apresentar a ferramenta: cria 20 atendentes fictícios com 16 dias de resultados e alguns recados. Dá para remover tudo depois.');
+    async function demo(carga) {
+      if (!carga && !confirm('Remover todos os atendentes de demonstração, com os lançamentos e recados deles? Os atendentes reais não são afetados.')) return;
+      f.btnDemo.disabled = true; f.demo.textContent = carga ? 'Carregando demonstração… (pode levar alguns segundos)' : 'Removendo…';
+      try {
+        const r = await api(carga ? 'POST' : 'DELETE', '/admin/demo');
+        toast(carga ? 'Demonstração carregada.' : 'Demonstração removida.');
+        await abaAtendentes(root);
+        if (carga) root.prepend(h('p', { class: 'muted', role: 'status' }, `${r.criados} atendentes criados. Senha de todos eles (para mostrar a área do atendente): ${r.senha}  ·  usuários: ana, bruno, carla…`));
+      } catch (e) { f.demo.textContent = e.message; f.btnDemo.disabled = false; }
+    }
+    f.btnDemo = h('button', { class: 'btn', type: 'button', onclick: () => demo(!temDemo) }, temDemo ? '🧹 Remover demonstração' : '🎬 Carregar demonstração');
+    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnDemo, f.demo), h('div', { class: 'split' }, f.lista, f.form));
     desenhaLista(); desenhaForm();
   }
 
