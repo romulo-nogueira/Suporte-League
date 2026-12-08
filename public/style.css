@@ -387,3 +387,23 @@ input[type=month] { border: 1px solid var(--line); border-radius: 8px; padding: 
   .rk-admin .rtxt { display: none; }
   .rk-admin .btn { padding: 8px 12px; font-size: 18px; line-height: 1; min-width: 44px; min-height: 40px; }
 }
+
+/* pódio: ao passar o mouse, quem está no pódio "vem para o centro" e ganha destaque conforme a colocação
+ * (3º um pouco, 2º mais, 1º bem mais e coroado). Usa as propriedades `scale`/`translate`, que não brigam com a
+ * animação de entrada (que usa `transform`). Só em aparelhos com mouse (hover real). */
+.pdl-topo { transition: scale .35s cubic-bezier(.2, .9, .3, 1.2), translate .35s cubic-bezier(.2, .9, .3, 1.2), filter .35s; position: relative; }
+.pdl-topo .coroa, .pdl-topo .ring { transition: font-size .35s, box-shadow .35s; }
+@media (hover: hover) and (pointer: fine) {
+  .pdl-topo { cursor: pointer; }
+  .pdl:hover, .pdl:focus-within { z-index: 5; position: relative; }
+  .p3 .pdl-topo:hover { scale: 1.14; translate: -12% -6px; }
+  .p2 .pdl-topo:hover { scale: 1.26; translate: 14% -10px; }
+  .p1 .pdl-topo:hover { scale: 1.42; translate: 0 -16px; }
+  .pdl-topo:hover { z-index: 3; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .22)); }
+  .p1 .pdl-topo:hover { filter: drop-shadow(0 12px 26px rgba(245, 183, 0, .55)); }
+  .p1 .pdl-topo:hover .coroa { font-size: 52px; top: -48px; }
+  .p1 .pdl-topo:hover .ring.ouro { box-shadow: 0 0 46px 14px rgba(245, 183, 0, .6); }
+  .p2 .pdl-topo:hover .ring { box-shadow: 0 0 30px 8px rgba(138, 151, 168, .55); }
+  .p3 .pdl-topo:hover .ring { box-shadow: 0 0 24px 6px rgba(181, 101, 29, .5); }
+}
+@media (prefers-reduced-motion: reduce) { .pdl-topo, .pdl-topo .coroa, .pdl-topo .ring { transition: none; } }
