@@ -383,3 +383,7 @@ input[type=month] { border: 1px solid var(--line); border-radius: 8px; padding: 
 @media (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .rk-admin .btn { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (max-width: 380px) { .rk-linha { gap: 8px; } .rk-linha .av { --s: 32px !important; } .rk-linha b { font-size: .95em; } }
+@media (max-width: 640px) {
+  .rk-admin .rtxt { display: none; }
+  .rk-admin .btn { padding: 8px 12px; font-size: 18px; line-height: 1; min-width: 44px; min-height: 40px; }
+}
