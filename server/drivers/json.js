@@ -12,6 +12,7 @@ class JsonDriver {
     fs.mkdirSync(this.dir, { recursive: true });
     this.db = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : { users: [], configs: [], entries: [], bonus: [] };
     if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
+    if (!this.db.missoes) this.db.missoes = [];   // ... e antes das missões extras
     this._save();
   }
   _save() {
@@ -66,7 +67,16 @@ class JsonDriver {
   }
   async deleteBonus(id) { this.db.bonus = this.db.bonus.filter(b => b.id !== id); this._save(); }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [] }; this._save(); }
+  /** Missões extras criadas pelo administrador: { id, titulo, descricao, bonus, inicio, fim, status, bonusIds, criadoEm } */
+  async listMissoes() { return this.db.missoes.map(m => ({ ...m })); }
+  async saveMissao(m) {
+    const i = this.db.missoes.findIndex(x => x.id === m.id);
+    if (i >= 0) this.db.missoes[i] = m; else this.db.missoes.push(m);
+    this._save();
+  }
+  async deleteMissao(id) { this.db.missoes = this.db.missoes.filter(m => m.id !== id); this._save(); }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;

@@ -114,6 +114,22 @@ async function cenarios(nome, driver) {
   assert.ok(confereSenha('novaaa1', upf) && !confereSenha('abc123', upf), t('só a senha nova vale'));
   await s.excluirAtendente(pf.id);
 
+  // missões extras do administrador
+  const nAtivos = (await s.listarAtendentes()).filter(x => x.ativo).length, bonusAntes = (await s.listarBonus({})).length;
+  assert.ok((await s.salvarMissao(null, { titulo: '', bonus: 10, inicio: '2026-12-01', fim: '2026-12-10' })).erro, t('missão sem título é recusada'));
+  assert.ok((await s.salvarMissao(null, { titulo: 'X', bonus: 0, inicio: '2026-12-01', fim: '2026-12-10' })).erro, t('missão sem bônus é recusada'));
+  assert.ok((await s.salvarMissao(null, { titulo: 'X', bonus: 5, inicio: '2026-12-10', fim: '2026-12-01' })).erro, t('fim antes do início é recusado'));
+  const ms = (await s.salvarMissao(null, { titulo: 'Zerar a fila', descricao: 'Sem pendências até sexta', bonus: 12.34, inicio: '2026-12-01', fim: '2026-12-31' })).missao;
+  assert.ok(ms.status === 'andamento' && ms.bonus === 12.3 && (await s.listarBonus({})).length === bonusAntes, t('missão criada em andamento, sem pagar nada'));
+  assert.ok((await s.salvarMissao(ms.id, { titulo: 'Zerar a fila!', descricao: '', bonus: 15, inicio: '2026-12-01', fim: '2026-12-31' })).missao.titulo === 'Zerar a fila!', t('edita a missão'));
+  assert.ok((await s.definirStatusMissao(ms.id, 'cumprida')).missao.bonusIds.length === nAtivos && (await s.listarBonus({})).length === bonusAntes + nAtivos, t('cumprida paga um bônus a cada atendente ativo'));
+  assert.ok((await s.salvarMissao(ms.id, { titulo: 'Zerar a fila!', bonus: 20, inicio: '2026-12-01', fim: '2026-12-31' })).erro, t('não muda o valor depois de pago'));
+  await s.definirStatusMissao(ms.id, 'andamento');
+  assert.strictEqual((await s.listarBonus({})).length, bonusAntes, t('reabrir desfaz o bônus'));
+  await s.definirStatusMissao(ms.id, 'cumprida');
+  assert.ok((await s.excluirMissao(ms.id)).ok && (await s.listarBonus({})).length === bonusAntes && !(await s.listarMissoes()).length, t('excluir desfaz o bônus e remove a missão'));
+  assert.ok((await s.definirStatusMissao('nao-existe', 'cumprida')).erro, t('missão inexistente'));
+
   // reabrir (persistência)
   await driver.close();
   return s;

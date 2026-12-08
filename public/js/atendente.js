@@ -77,7 +77,12 @@
         h('div', { class: 'row', style: 'justify-content:space-between' },
           h('b', {}, a.participantes ? `${a.bateram} de ${a.participantes} atendentes no alvo` : 'Aguardando os primeiros lançamentos da semana'),
           a.voce ? h('span', { class: a.voce.bateu ? 'good' : 'warn', style: 'font-weight:650' }, `Seu CSAT na semana: ${nf(a.voce.csat, 2)} ${a.voce.bateu ? '· no alvo ✓' : '· abaixo do alvo'}`) : h('span', { class: 'muted' }, 'Você ainda não tem lançamentos nesta semana')),
-        h('div', { class: 'muted', style: 'margin-top:6px' }, [ant, m.mes.cumpridas ? `Neste mês: ${m.mes.cumpridas} missão(ões) cumprida(s), +${nf(m.mes.pontos)} pts` : ''].filter(Boolean).join(' · ')));
+        h('div', { class: 'muted', style: 'margin-top:6px' }, [ant, m.mes.cumpridas ? `Neste mês: ${m.mes.cumpridas} missão(ões) cumprida(s), +${nf(m.mes.pontos)} pts` : ''].filter(Boolean).join(' · ')),
+        // missões extras criadas pela supervisão
+        ...(m.extras || []).map(x => h('div', { class: 'missao-extra' + (x.status === 'cumprida' ? ' cumprida' : '') },
+          h('b', {}, (x.status === 'cumprida' ? '🎉 ' : '🎯 ') + x.titulo + ` · +${nf(x.bonus, 1)} pts`),
+          x.descricao ? h('p', { class: 'muted' }, x.descricao) : '',
+          h('div', { class: 'muted' }, x.status === 'cumprida' ? `Missão cumprida: +${nf(x.bonus, 1)} pts para todos` : x.futura ? 'Começa em ' + dataBR(x.inicio).slice(0, 5) : x.encerrada ? 'Prazo encerrado · aguardando resultado' : dataBR(x.inicio).slice(0, 5) + ' a ' + dataBR(x.fim).slice(0, 5)))));
     }
     function bonusCard(lista) {
       return h('div', { class: 'card' }, h('b', {}, '💬 Bônus recebidos no mês'),

@@ -105,7 +105,15 @@
       h('p', { class: 'muted' }, 'Semana ' + periodo + ' · todo o time no alvo de CSAT = +' + a.bonus + ' pts para cada um'),
       h('div', { class: 'prog' + (festa ? ' cheia' : '') }, h('span', { style: 'width:' + pct + '%;background:var(--good)' })),
       h('b', {}, a.participantes ? a.bateram + ' de ' + a.participantes + ' atendentes no alvo' : 'Aguardando os primeiros lançamentos da semana'),
-      ant ? h('p', { class: 'muted', style: 'margin-top:6px' }, ant) : '');
+      ant ? h('p', { class: 'muted', style: 'margin-top:6px' }, ant) : '',
+      // missões extras criadas pelo administrador
+      ...(m.extras || []).map(x => h('div', { class: 'missao-extra' + (x.status === 'cumprida' ? ' cumprida' : '') },
+        h('b', {}, (x.status === 'cumprida' ? '🎉 ' : '🎯 ') + x.titulo + ' · +' + x.bonus + ' pts'),
+        x.descricao ? h('p', { class: 'muted' }, x.descricao) : '',
+        h('div', { class: 'muted' }, x.status === 'cumprida' ? 'Missão cumprida! +' + x.bonus + ' pts para todos'
+          : x.futura ? 'Começa em ' + dataBR(x.inicio).slice(0, 5)
+          : x.encerrada ? 'Prazo encerrado em ' + dataBR(x.fim).slice(0, 5) + ' · aguardando resultado'
+          : dataBR(x.inicio).slice(0, 5) + ' a ' + dataBR(x.fim).slice(0, 5) + ' · todo o time ganha +' + x.bonus + ' pts ao cumprir'))));
   }
 
   function desenha(d) {

@@ -271,3 +271,8 @@ body.rk main { position: relative; z-index: 1; }
   body.rk main > .rk-top { grid-column: 1 / -1; }
   body.rk main > .rk-duas { grid-template-columns: 1fr; }
 }
+
+/* missões extras (criadas pelo administrador), dentro do card "Missão do time" */
+.missao-extra { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+.missao-extra p { margin: 2px 0; }
+.missao-extra.cumprida { border-style: solid; border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--card)); }

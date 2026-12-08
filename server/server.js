@@ -132,6 +132,21 @@ async function api(req, res, url) {
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
     }
+    /* missões extras */
+    if (rota === 'GET /api/admin/missoes') return json(res, 200, { missoes: await store.listarMissoes() });
+    if (rota === 'POST /api/admin/missoes') {
+      const r = await store.salvarMissao(null, await corpo(req));
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
+    if (p.startsWith('missoes/')) {
+      const [, id, acao] = p.split('/');
+      let r;
+      if (req.method === 'PUT' && !acao) r = await store.salvarMissao(id, await corpo(req));
+      else if (req.method === 'POST' && acao === 'status') r = await store.definirStatusMissao(id, String((await corpo(req)).status || ''));
+      else if (req.method === 'DELETE' && !acao) r = await store.excluirMissao(id);
+      if (r) { if (r.erro) throw erro(r.erro === 'Missão não encontrada.' ? 404 : 400, r.erro); return json(res, 200, r); }
+    }
     if (req.method === 'DELETE' && p.startsWith('atendentes/')) {
       const r = await store.excluirAtendente(p.split('/')[1]);
       if (r.erro) throw erro(404, r.erro);

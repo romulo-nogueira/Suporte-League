@@ -3,6 +3,7 @@
  *   users    _id = id · usuario (único) · nome · papel · ativo · avatar · salt/hash (senha) · criadoEm
  *   configs  _id = data de início da vigência (YYYY-MM-DD) · from · config
  *   bonus    _id = id · userId · data · pontos · tipo ('elogio' | 'outro') · motivo · criadoEm
+ *   missoes  _id = id · titulo · descricao · bonus · inicio · fim · status · bonusIds · criadoEm (missões extras do administrador)
  *   entries  _id = "YYYY-MM-DD|userId" · data · userId · tmaSeg · notas · fcr · atend · pontos · total ...
  * Índices: users.usuario (único), entries.data, entries.(userId, data). */
 
@@ -20,7 +21,7 @@ class MongoDriver {
     try { await this.client.connect(); }
     catch (e) { throw new Error('Não consegui conectar ao MongoDB: ' + e.message + '. Confira MONGODB_URI, a senha do usuário do banco e se o "Network Access" do Atlas libera o IP do servidor.'); }
     this.db = this.client.db(this.dbName);
-    this.U = this.db.collection('users'); this.C = this.db.collection('configs'); this.E = this.db.collection('entries'); this.B = this.db.collection('bonus');
+    this.U = this.db.collection('users'); this.C = this.db.collection('configs'); this.E = this.db.collection('entries'); this.B = this.db.collection('bonus'); this.M = this.db.collection('missoes');
     await this.U.createIndex({ usuario: 1 }, { unique: true });
     await this.E.createIndex({ data: 1 });
     await this.E.createIndex({ userId: 1, data: 1 });
@@ -59,10 +60,14 @@ class MongoDriver {
   async saveBonus(b) { await this.B.replaceOne({ _id: b.id }, { ...b, _id: b.id }, { upsert: true }); }
   async deleteBonus(id) { await this.B.deleteOne({ _id: id }); }
 
+  async listMissoes() { return this.M.find({}, SEM_ID).toArray(); }
+  async saveMissao(m) { await this.M.replaceOne({ _id: m.id }, { ...m, _id: m.id }, { upsert: true }); }
+  async deleteMissao(id) { await this.M.deleteOne({ _id: id }); }
+
   /** Só para testes: apaga tudo. Recusa bancos cujo nome não termine em "_teste". */
   async dropAll() {
     if (!/_teste$/.test(this.dbName)) throw new Error('dropAll só é permitido em bancos com nome terminando em "_teste".');
-    await Promise.all([this.U.deleteMany({}), this.C.deleteMany({}), this.E.deleteMany({}), this.B.deleteMany({})]);
+    await Promise.all([this.U.deleteMany({}), this.C.deleteMany({}), this.E.deleteMany({}), this.B.deleteMany({}), this.M.deleteMany({})]);
   }
 }
 
