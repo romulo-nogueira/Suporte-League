@@ -261,12 +261,9 @@ body.rk main { position: relative; z-index: 1; }
 
 /* o botão "Minha área" fica fixo no alto: reserva uma faixa para ele não cobrir o título */
 @media (min-width: 641px) { body.rk main { padding-top: 64px; } }
-/* telas largas (monitor, TV, notebook): duas colunas (pódio e lista à esquerda, cartões à direita) para caber sem rolar */
-@media (min-width: 1100px) {
-  body.rk main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 28px; align-items: start; padding: 56px 32px 28px; }
-  body.rk main > .rk-top { grid-column: 1 / -1; }
-  body.rk main > .rk-duas { grid-template-columns: 1fr; }
-}
+/* ranking em destaque no alto e, logo abaixo, os cartões (mural, missão, evoluções) lado a lado; em telas grandes a página alarga */
+@media (min-width: 1400px) { body.rk main { max-width: 1360px; } }
+@media (min-width: 1900px) { body.rk main { max-width: 1640px; } .rk .podio { max-width: 1180px; margin-inline: auto; } }
 
 /* missões extras (criadas pelo administrador), dentro do card "Missão do time" */
 .ms-lista { display: grid; gap: 12px; margin-top: 12px; }
@@ -325,8 +322,6 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
 .podio.n1 { max-width: 34%; margin-inline: auto; }
 .podio.n2 { max-width: 68%; margin-inline: auto; }
 @media (max-width: 560px) { .podio.n1, .podio.n2 { max-width: none; } }
-/* no layout de 2 colunas o mural mostra só 4 recados (sem rolagem na TV) */
-@media (min-width: 1100px) { .mural-lista .recado:nth-child(n+5) { display: none; } }
 
 /* celular: botões do alto fixos e compactos (antes ficavam no fim da página) e nota alinhada à esquerda */
 @media (max-width: 640px) {
