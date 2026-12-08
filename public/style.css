@@ -249,3 +249,7 @@ body.rk main { position: relative; z-index: 1; }
   .festa-banner, .festa-linha span, .kpi .big, .prog span, .barras .fill, .conq.on, .conq.on .ico, .festa-card, .selo-festa, .nivel { animation: none !important; }
   .confete { display: none; }
 }
+
+/* ---------- painel de ranking: botões do administrador ---------- */
+.rk-admin { position: fixed; top: 12px; right: 12px; z-index: 60; display: flex; gap: 8px; }
+@media (max-width: 640px) { .rk-admin { position: static; justify-content: flex-end; padding: 8px 12px 0; } }

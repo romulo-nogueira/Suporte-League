@@ -40,6 +40,14 @@ class Store {
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
+  /** Ajusta o nome exibido do administrador (vem de ADMIN_NOME); não mexe se já estiver igual. */
+  async definirNomeAdmin(nome) {
+    nome = String(nome || '').trim().slice(0, 60);
+    const u = (await this.d.listUsers()).find(x => x.papel === 'admin');
+    if (!nome || !u || u.nome === nome) return false;
+    await this._gravarUser({ ...u, nome });
+    return true;
+  }
   async listarAtendentes() {
     return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }

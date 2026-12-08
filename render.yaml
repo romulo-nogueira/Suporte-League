@@ -15,5 +15,6 @@ services:
       - { key: MONGODB_DB, value: ranking }
       - { key: MONGODB_URI, sync: false }
       - { key: ADMIN_USER, value: admin }
+      - { key: ADMIN_NOME, value: Romulo Nogueira }
       - { key: ADMIN_PASSWORD, sync: false }
       - { key: RANKING_TOKEN, sync: false }

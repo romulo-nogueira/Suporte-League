@@ -148,4 +148,5 @@
   }
   carrega();
   setInterval(carrega, 60000);
+  window.addEventListener('ranking:atualizar', carrega);   // ao fechar a administração, mostra os dados recém-lançados
 })();

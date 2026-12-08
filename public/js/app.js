@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = Scoring;
-  const $app = document.getElementById('app');
+  const $app = document.getElementById('app');   // ausente no painel de ranking (ranking.html), onde só o botão de administração é montado
 
   /* ---------- utilitários ---------- */
   function h(tag, attrs, ...kids) {
@@ -64,15 +64,11 @@
 
   /* ---------- inicial ---------- */
   function telaInicial(user) {
-    const sair = h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); telaLogin(); } }, 'Sair');
-    const corpo = user.papel === 'admin'
-      ? h('div', { class: 'card' }, h('h2', {}, 'Administração'), h('p', { class: 'muted', style: 'margin:6px 0 14px' }, 'Lance resultados, ajuste metas e gerencie os atendentes.'),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: abrirAdmin }, 'Abrir administração'),
-          h('button', { class: 'btn', onclick: async () => { try { window.open((await api('GET', '/admin/ranking-link')).caminho, '_blank', 'noopener'); } catch (e) { toast(e.message); } } }, 'Abrir painel de ranking ↗')))
-      : null;
-    if (user.papel !== 'admin') { const home = h('div', { class: 'home' }); $app.replaceChildren(home); window.renderAtendente(home, user); return; }
-    $app.replaceChildren(h('div', { class: 'home' }, h('div', { class: 'marca' }, '🏆 Suporte League'), h('div', { class: 'bar' }, h('div', { class: 'who' }, avatar(user, 40), user.nome), sair), corpo));
-    if (user.papel === 'admin') abrirAdmin();
+    // administrador abre direto no painel de ranking; a administração é um botão lá
+    if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/ranking.html')); return; }
+    const home = h('div', { class: 'home' });
+    $app.replaceChildren(home);
+    window.renderAtendente(home, user);
   }
 
   /* ---------- modal de administração ---------- */
@@ -81,11 +77,11 @@
     const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
-    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
+    const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Administração' },
-        h('div', { class: 'm-head' }, h('h2', {}, 'Administração'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Painel de controle' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     const render = {
       lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, atend: abaAtendentes
@@ -363,5 +359,14 @@
   }
 
   /* ---------- início ---------- */
-  api('GET', '/me').then(r => (r.user ? telaInicial(r.user) : telaLogin())).catch(() => telaLogin());
+  /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
+  function botoesNoPainel(user) {
+    document.body.append(h('div', { class: 'rk-admin' },
+      h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle'),
+      h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + user.nome + ')')));
+  }
+  api('GET', '/me').then(r => {
+    if ($app) return r.user ? telaInicial(r.user) : telaLogin();
+    if (r.user && r.user.papel === 'admin') botoesNoPainel(r.user);
+  }).catch(() => { if ($app) telaLogin(); });
 })();
