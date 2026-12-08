@@ -86,6 +86,12 @@ async function api(req, res, url) {
     return json(res, 200, { user: u ? store.publico(u) : null });
   }
 
+  /* quem está logado (atendente ou administrador) abre o painel de ranking pelo botão, sem precisar saber o token */
+  if (rota === 'GET /api/ranking-link') {
+    if (!await usuarioLogado(req)) throw erro(401, 'Sessão expirada. Entre novamente.');
+    return json(res, 200, { caminho: '/ranking.html' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
+  }
+
   /* ----- painel público de ranking (TV / link): só pontos. RANKING_TOKEN opcional exige ?t=... ----- */
   if (rota === 'GET /api/ranking') {
     if (RANKING_TOKEN && url.searchParams.get('t') !== RANKING_TOKEN) throw erro(401, 'Link do ranking inválido.');

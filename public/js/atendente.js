@@ -119,7 +119,9 @@
       const topo = h('div', {}, h('div', { class: 'marca' }, '🏆 Suporte League'), h('div', { class: 'bar' },
         h('div', { class: 'who' }, h('span', { class: 'ring', style: `--c:${N.atual.cor}` }, avatar(user, 52)),
           h('div', {}, h('div', {}, user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
-        h('div', { class: 'row' }, mesInput, h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.reload(); } }, 'Sair'))));
+        h('div', { class: 'row' }, mesInput,
+          h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/ranking.html')) }, '📊 Ver ranking'),
+          h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.reload(); } }, 'Sair'))));
 
       const nivelCard = h('div', { class: 'card' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, 'Nível da temporada'), h('span', { class: 'muted' }, N.proximo ? `${nf(N.faltam)} pts para ${N.proximo.nome}` : 'Nível máximo!')),

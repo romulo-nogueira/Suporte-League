@@ -374,12 +374,14 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
   /* ---------- início ---------- */
   /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
   function botoesNoPainel(user) {
+    const admin = user.papel === 'admin';
     document.body.append(h('div', { class: 'rk-admin' },
-      h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle'),
+      admin ? h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle')
+            : h('button', { class: 'btn primary', onclick: () => location.assign('/') }, '🏠 Minha área'),
       h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + user.nome + ')')));
   }
   api('GET', '/me').then(r => {
     if ($app) return r.user ? telaInicial(r.user) : telaLogin();
-    if (r.user && r.user.papel === 'admin') botoesNoPainel(r.user);
+    if (r.user) botoesNoPainel(r.user);
   }).catch(() => { if ($app) telaLogin(); });
 })();
