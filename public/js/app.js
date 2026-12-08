@@ -57,7 +57,7 @@
         try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); telaInicial(r.user); }
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
-    }, h('h1', {}, '🏆 Suporte League'), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
+    }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
     h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn,
     h('p', { style: 'text-align:center;margin-top:14px' }, h('a', { href: '/', class: 'muted' }, '← Voltar ao ranking')))));
     usuario.focus();

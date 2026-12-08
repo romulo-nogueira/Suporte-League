@@ -407,3 +407,24 @@ input[type=month] { border: 1px solid var(--line); border-radius: 8px; padding: 
   .p3 .pdl-topo:hover .ring { box-shadow: 0 0 24px 6px rgba(181, 101, 29, .5); }
 }
 @media (prefers-reduced-motion: reduce) { .pdl-topo, .pdl-topo .coroa, .pdl-topo .ring { transition: none; } }
+
+/* ===== logo "Suporte League": degradê vivo (azul → violeta → rosa → dourado) com brilho passando; o troféu fica fora do degradê ===== */
+.logo, .rk-top h1.logo { display: flex; align-items: center; gap: .3em; font-weight: 900; letter-spacing: -.01em; width: fit-content; background: none; color: inherit; animation: none; -webkit-background-clip: border-box; background-clip: border-box; }
+.logo-ico { font-size: 1em; line-height: 1; filter: drop-shadow(0 3px 8px rgba(245, 158, 11, .55)); }
+.logo-txt {
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .85) 50%, transparent 62%) 0 0 / 250% 100% no-repeat,
+    linear-gradient(100deg, #1F6FEB 0%, #6A4DFF 32%, #D9358F 64%, #F59E0B 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: brilhoLogo 5.5s ease-in-out infinite;
+  filter: drop-shadow(0 2px 8px rgba(106, 77, 255, .28));
+}
+.rk-top h1.logo { font-size: clamp(28px, 4.6vw, 46px); }
+.marca.logo { font-size: 20px; margin-bottom: 10px; letter-spacing: 0; color: inherit; }
+@keyframes brilhoLogo { 0%, 25% { background-position: 130% 0, 0 0; } 70%, 100% { background-position: -40% 0, 0 0; } }
+:root[data-theme="dark"] .logo-txt { background:
+    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .7) 50%, transparent 62%) 0 0 / 250% 100% no-repeat,
+    linear-gradient(100deg, #5B9CFF 0%, #A58BFF 32%, #FF6FB5 64%, #FFC247 100%);
+  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 12px rgba(165, 139, 255, .35)); }
+@media (prefers-reduced-motion: reduce) { .logo-txt { animation: none; } }
+form h1.logo { font-size: 28px; margin-bottom: 4px; }

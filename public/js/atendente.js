@@ -133,7 +133,7 @@
       const kpi = (rot, val, sub) => h('div', { class: 'card kpi' }, h('div', { class: 'muted' }, rot), h('div', { class: 'big' }, val), h('div', { class: 'muted' }, sub || ''));
 
       const mesInput = h('input', { type: 'month', value: mes, max: hoje().slice(0, 7), 'aria-label': 'Mês', onchange: () => { if (mesInput.value) { mes = mesInput.value; carrega(); } } });
-      const topo = h('div', {}, h('div', { class: 'marca' }, '🏆 Suporte League'), h('div', { class: 'bar' },
+      const topo = h('div', {}, h('div', { class: 'marca logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('div', { class: 'bar' },
         h('div', { class: 'who' }, h('span', { class: 'ring', style: `--c:${N.atual.cor}` }, avatar(user, 52)),
           h('div', {}, h('div', {}, user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
         h('div', { class: 'row' }, mesInput,
