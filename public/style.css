@@ -273,6 +273,22 @@ body.rk main { position: relative; z-index: 1; }
 }
 
 /* missões extras (criadas pelo administrador), dentro do card "Missão do time" */
-.missao-extra { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
-.missao-extra p { margin: 2px 0; }
-.missao-extra.cumprida { border-style: solid; border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--card)); }
+.ms-lista { display: grid; gap: 12px; margin-top: 12px; }
+.ms { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, var(--card)), var(--card) 70%); position: relative; overflow: hidden; }
+.ms::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--accent)); }
+.ms-ico { grid-row: 1 / span 3; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; background: color-mix(in srgb, var(--c, var(--accent)) 16%, var(--card)); }
+.ms-tit { font-weight: 800; font-size: 1.05em; line-height: 1.25; }
+.ms-desc { color: var(--muted); font-size: .92em; line-height: 1.35; grid-column: 2; }
+.ms-bonus { grid-row: 1 / span 3; grid-column: 3; text-align: center; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c, var(--accent)) 14%, var(--card)); color: var(--c, var(--accent)); font-weight: 900; font-size: 1.35em; line-height: 1; }
+.ms-bonus small { display: block; margin-top: 3px; font-size: .5em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.ms-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.ms-chip { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8em; font-weight: 700; background: color-mix(in srgb, var(--muted) 12%, var(--card)); color: var(--muted); }
+.ms-chip.ok { background: var(--good-bg); color: var(--good); }
+.ms-chip.alerta { background: color-mix(in srgb, #E08A00 16%, var(--card)); color: #B26A00; }
+.ms-barra { grid-column: 2 / -1; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 16%, var(--card)); overflow: hidden; margin-top: 6px; }
+.ms-barra span { display: block; height: 100%; border-radius: 99px; background: var(--c, var(--accent)); }
+.ms.cumprida { --c: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.ms.auto { --c: #1F6FEB; }
+.ms.auto.festa-ok { --c: var(--good); }
+.ms-rodape { margin-top: 10px; color: var(--muted); font-size: .88em; }
+@media (max-width: 420px) { .ms { grid-template-columns: auto 1fr; } .ms-bonus { grid-row: auto; grid-column: 2; justify-self: start; margin-top: 4px; font-size: 1.1em; } }
