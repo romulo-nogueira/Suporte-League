@@ -78,11 +78,10 @@
 
   /* ---------- peças do painel ---------- */
   function podio(top) {
-    const ordem = [top[1], top[0], top[2]];   // 2º, 1º, 3º
+    const ordem = [top[1], top[0], top[2]].filter(Boolean);   // 2º, 1º, 3º (com menos de 3 pessoas o pódio encolhe e fica centralizado)
     const medalha = { 1: '🥇', 2: '🥈', 3: '🥉' };
     const atraso = { 1: 0.9, 2: 0.4, 3: 0 };   // o 3º sobe primeiro; o 1º entra por último, com suspense
-    return h('div', { class: 'podio' }, ordem.map(p => {
-      if (!p) return h('div', { class: 'pdl vazio' });
+    return h('div', { class: 'podio n' + ordem.length }, ordem.map(p => {
       const lugar = Math.min(p.pos, 3), d = atraso[lugar];
       const anel = h('span', { class: 'ring' + (lugar === 1 ? ' ouro' : ''), style: `--c:${p.nivel.cor}` }, avatar(p, lugar === 1 ? 92 : 72));
       return h('div', { class: 'pdl p' + lugar, style: `--d:${d}s` },
@@ -146,7 +145,7 @@
     const box = $.querySelector('.esteira');
     if (!box || reduz) return;
     const janela = box.querySelector('.esteira-janela'), trilho = box.querySelector('.esteira-trilho'), primeiro = trilho.firstElementChild;
-    const VEL = 95, PAUSA = 2500;   // px por segundo; espera entre uma volta e outra
+    const VEL = Math.max(95, janela.offsetWidth / 9), PAUSA = 2500;   // px por segundo (atravessa a janela em ~9 s); espera entre uma volta e outra
     let x = 0, ultimo = 0, espera = 0, disparou = false;
     const reinicia = () => { x = janela.offsetWidth; disparou = false; primeiro.classList.remove('explode'); };
     reinicia(); trilho.style.transform = 'translateX(' + x + 'px)';
@@ -198,6 +197,23 @@
           d.evolucao.length ? d.evolucao.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:2.4s` }, avatar(p, 44), h('span', { class: 'nm' }, p.nome), h('b', { class: 'good' }, h('span', { class: 'seta' }, '▲'), ' +' + nf(p.delta) + ' pts/dia'))) : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Aparece quando houver pelo menos duas semanas de dados.'))));
   }
 
+  /* Em tela larga (monitor/TV) o painel se ajusta sozinho: amplia ou reduz tudo até caber na altura, sem rolagem.
+   * Em tela pequena (celular, tablet) não mexe: o layout é uma coluna e rola normalmente. */
+  function ajustaTela() {
+    const b = document.body;
+    if (innerWidth < 1100) { b.style.zoom = ''; return; }
+    let z = parseFloat(b.style.zoom) || 1;
+    for (let i = 0; i < 6; i++) {
+      b.style.zoom = z;
+      const alt = $.getBoundingClientRect().height, alvo = innerHeight * 0.985;
+      if (alt <= innerHeight && alt >= innerHeight * 0.93) break;
+      z = Math.min(2.2, Math.max(0.65, z * alvo / alt));
+    }
+    b.style.zoom = z;
+  }
+  let tAjuste = 0;
+  addEventListener('resize', () => { clearTimeout(tAjuste); tAjuste = setTimeout(ajustaTela, 200); });
+
   let assinatura = '', lider = null;
   async function carrega() {
     try {
@@ -208,7 +224,7 @@
       if (sig === assinatura) return;   // nada mudou: não refaz a animação a cada minuto
       const primeira = !assinatura, novoLider = d.top[0] && lider !== d.top[0].nome;
       assinatura = sig;
-      desenha(d); ambiente(); iniciaEsteira();
+      desenha(d); ambiente(); ajustaTela(); iniciaEsteira();
       if (d.top.length) {
         // comemora na abertura e quando muda quem lidera; atualização comum solta só um punhado
         if (primeira) setTimeout(() => confete(180), 1500);
