@@ -129,6 +129,42 @@
       ant ? h('p', { class: 'ms-rodape' }, ant) : '');
   }
 
+  /* ---------- esteira com o ranking do dia anterior ----------
+   * Os cartões entram pela direita e andam para a esquerda, do 1º ao último. Quando o 1º cruza o centro,
+   * ele "explode" em confete (e de novo a cada volta). Com "reduzir movimento": lista parada, sem confete. */
+  let esteiraRaf = 0;
+  function esteira(o) {
+    if (!o || !o.lista.length) return '';
+    const itens = o.lista.map((p, i) => h('div', { class: 'esteira-item' + (p.pos === 1 ? ' ouro' : '') },
+      h('b', { class: 'pos' }, p.pos === 1 ? '👑' : p.pos + 'º'), avatar(p, 34), h('span', { class: 'nm' }, p.nome), h('b', { class: 'pts' }, nf(p.pontos) + ' pts')));
+    return h('div', { class: 'card esteira' + (reduz ? ' estatica' : ''), 'data-primeiro': '1' },
+      h('div', { class: 'esteira-tit' }, '🏁 Ranking de ontem', h('span', { class: 'muted' }, ' · ' + dataBR(o.data).slice(0, 5) + ' · pontos do dia')),
+      h('div', { class: 'esteira-janela' }, h('div', { class: 'esteira-trilho' }, itens)));
+  }
+  function iniciaEsteira() {
+    cancelAnimationFrame(esteiraRaf);
+    const box = $.querySelector('.esteira');
+    if (!box || reduz) return;
+    const janela = box.querySelector('.esteira-janela'), trilho = box.querySelector('.esteira-trilho'), primeiro = trilho.firstElementChild;
+    const VEL = 95, PAUSA = 2500;   // px por segundo; espera entre uma volta e outra
+    let x = 0, ultimo = 0, espera = 0, disparou = false;
+    const reinicia = () => { x = janela.offsetWidth; disparou = false; primeiro.classList.remove('explode'); };
+    reinicia(); trilho.style.transform = 'translateX(' + x + 'px)';
+    const quadro = t => {
+      if (!box.isConnected) return;   // a tela foi redesenhada: esta esteira acabou
+      const dt = Math.min(0.1, (t - (ultimo || t)) / 1000); ultimo = t;
+      if (espera > 0) { espera -= dt * 1000; if (espera <= 0) reinicia(); }
+      else {
+        x -= VEL * dt;
+        if (!disparou && x + primeiro.offsetLeft + primeiro.offsetWidth / 2 <= janela.offsetWidth / 2) { disparou = true; primeiro.classList.add('explode'); confete(150); }
+        if (x + trilho.offsetWidth < 0) espera = PAUSA;
+      }
+      trilho.style.transform = 'translateX(' + x + 'px)';
+      esteiraRaf = requestAnimationFrame(quadro);
+    };
+    esteiraRaf = requestAnimationFrame(quadro);
+  }
+
   function desenha(d) {
     const resto = d.top.slice(3);
     $.replaceChildren(
@@ -136,7 +172,8 @@
         h('p', { class: 'muted rk-nota' }, 'Só pontos: os indicadores de cada pessoa ficam na área individual.')),
       !d.top.length ? h('div', { class: 'card entra', style: 'text-align:center;padding:48px' }, h('h2', {}, '🚀 A temporada está começando'), h('p', { class: 'muted' }, 'Assim que os primeiros resultados forem lançados, o ranking aparece aqui.')) : h('div', {},
         podio(d.top),
-        resto.length ? h('div', { class: 'card rk-lista' }, resto.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:1.3s` }, h('b', { class: 'pos' }, p.pos + 'º'), avatar(p, 40), h('span', { class: 'nm' }, p.nome), h('span', { class: 'nv', style: `color:${p.nivel.cor}` }, '◆ ' + p.nivel.nome), h('b', {}, nf(p.pontos) + ' pts')))) : ''),
+        resto.length ? h('div', { class: 'card rk-lista' }, resto.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:1.3s` }, h('b', { class: 'pos' }, p.pos + 'º'), avatar(p, 40), h('span', { class: 'nm' }, p.nome), h('span', { class: 'nv', style: `color:${p.nivel.cor}` }, '◆ ' + p.nivel.nome), h('b', {}, nf(p.pontos) + ' pts')))) : '',
+        esteira(d.ontem)),
       h('div', { class: 'rk-duas' },
         h('div', { class: 'card entra brilha', style: '--e:1.7s' }, h('h2', {}, h('span', { class: 'estrela' }, '⭐'), ' Destaque do dia'), d.destaque ? h('div', {}, h('p', { class: 'muted' }, dataBR(d.destaque.data)),
           d.destaque.pessoas.map(p => h('div', { class: 'rk-linha' }, h('span', { class: 'pulsa' }, avatar(p, 44)), h('span', { class: 'nm' }, p.nome), h('b', {}, nf(p.pontos) + ' pts')))) : h('p', { class: 'muted' }, 'Sem lançamentos ainda.')),
@@ -155,7 +192,7 @@
       if (sig === assinatura) return;   // nada mudou: não refaz a animação a cada minuto
       const primeira = !assinatura, novoLider = d.top[0] && lider !== d.top[0].nome;
       assinatura = sig;
-      desenha(d); ambiente();
+      desenha(d); ambiente(); iniciaEsteira();
       if (d.top.length) {
         // comemora na abertura e quando muda quem lidera; atualização comum solta só um punhado
         if (primeira) setTimeout(() => confete(180), 1500);
