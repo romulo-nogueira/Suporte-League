@@ -144,6 +144,12 @@ async function api(req, res, url) {
 
     if (rota === 'GET /api/admin/ranking-link') return json(res, 200, { caminho: '/' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
     if (rota === 'GET /api/admin/atendentes') return json(res, 200, { atendentes: await store.listarAtendentes() });
+    if (rota === 'POST /api/admin/demo' || rota === 'DELETE /api/admin/demo') {
+      const Demo = require('./demo');
+      const r = rota[0] === 'P' ? await Demo.carregarDemo(store) : await Demo.removerDemo(store);
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
     if (rota === 'POST /api/admin/atendentes') {
       const r = await store.criarUsuario(await corpo(req));
       if (r.erro) throw erro(400, r.erro);
