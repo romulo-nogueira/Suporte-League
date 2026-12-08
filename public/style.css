@@ -330,3 +330,19 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
   body.rk main { padding-top: 52px; }
   .rk-nota { text-align: left; max-width: none; }
 }
+
+/* monitores grandes e TVs 4K (sem escala do sistema): amplia o painel inteiro para ele não ficar pequeno no meio da tela */
+@media (min-width: 2300px) { body.rk { zoom: 1.35; } }
+@media (min-width: 3000px) { body.rk { zoom: 1.9; } }
+@media (min-width: 3000px) and (min-aspect-ratio: 21/10) { body.rk { zoom: 1.5; } }   /* ultralargo: limita pela altura */
+@media (min-width: 3700px) and (max-aspect-ratio: 20/10) { body.rk { zoom: 2.2; } }   /* 4K 16:9 */
+
+/* telas baixas (1366×768, 1280×720, janelas com barra do navegador): reduz um pouco para o ranking e a esteira caberem na primeira tela */
+@media (min-width: 900px) and (max-width: 2299px) and (max-height: 860px) { body.rk { zoom: .93; } }
+@media (min-width: 900px) and (max-width: 2299px) and (max-height: 790px) { body.rk { zoom: .88; } }
+@media (min-width: 900px) and (max-width: 2299px) and (max-height: 740px) { body.rk { zoom: .83; } }
+@media (min-width: 900px) and (max-width: 2299px) and (max-height: 690px) { body.rk { zoom: .75; } }
+@media (min-width: 900px) and (max-width: 2299px) and (max-height: 620px) { body.rk { zoom: .65; } }
+/* ultralargos e telas largas mas baixas (2560×1080, 3840×1080): limita pela altura */
+@media (min-width: 2300px) and (max-height: 1200px) { body.rk { zoom: 1.25; } }
+@media (min-width: 2300px) and (max-height: 1000px) { body.rk { zoom: 1.05; } }
