@@ -24,6 +24,7 @@ class JsonDriver {
   async userByUsuario(usuario) { return this.db.users.find(u => u.usuario === usuario) || null; }
   async userById(id) { return this.db.users.find(u => u.id === id) || null; }
   async listUsers() { return [...this.db.users]; }
+  async deleteUser(id) { this.db.users = this.db.users.filter(u => u.id !== id); this._save(); }
   /** Grava (cria ou substitui por id). Lança { duplicado: true } se o usuário (login) já pertence a outro id. */
   async saveUser(u) {
     if (this.db.users.some(x => x.usuario === u.usuario && x.id !== u.id)) throw Object.assign(new Error('usuario duplicado'), { duplicado: true });

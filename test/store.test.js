@@ -90,6 +90,18 @@ async function cenarios(nome, driver) {
   await s.excluirBonus(b2.bonus.id);
   assert.strictEqual((await s.listarBonus({})).length, 1, t('exclui bônus'));
 
+  // exclusão definitiva de atendente: some junto com lançamentos e bônus; admin nunca
+  const zeca = (await s.criarUsuario({ nome: 'Zeca Teste', usuario: 'zeca', senha: 'abc123' })).user;
+  await s.lancar('2026-12-10', zeca.id, dado); await s.concederBonus({ userId: zeca.id, data: '2026-12-10', pontos: 3 });
+  const antesDoZeca = [(await s.entradas({})).length, (await s.listarBonus({})).length];
+  assert.ok((await s.excluirAtendente(adm.user.id)).erro, t('não exclui administrador'));
+  assert.ok((await s.excluirAtendente('inexistente')).erro, t('exclusão de id inexistente'));
+  assert.ok((await s.excluirAtendente(zeca.id)).ok, t('exclui atendente'));
+  assert.ok(!(await s.userByLogin('zeca')) && !(await s.userById(zeca.id)), t('cadastro removido'));
+  assert.deepStrictEqual([(await s.entradas({})).length, (await s.listarBonus({})).length], [antesDoZeca[0] - 1, antesDoZeca[1] - 1], t('lançamentos e bônus dele removidos, os dos outros ficam'));
+  assert.ok((await s.criarUsuario({ nome: 'Zeca 2', usuario: 'zeca', senha: 'abc123' })).user, t('login liberado para novo cadastro'));
+  await s.excluirAtendente((await s.userByLogin('zeca')).id);
+
   // reabrir (persistência)
   await driver.close();
   return s;

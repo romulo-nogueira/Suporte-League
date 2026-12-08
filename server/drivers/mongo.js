@@ -30,6 +30,7 @@ class MongoDriver {
 
   async userByUsuario(usuario) { return this.U.findOne({ usuario }, SEM_ID); }
   async userById(id) { return this.U.findOne({ _id: id }, SEM_ID); }
+  async deleteUser(id) { await this.U.deleteOne({ _id: id }); }
   async listUsers() { return this.U.find({}, SEM_ID).toArray(); }
   async saveUser(u) {
     try { await this.U.replaceOne({ _id: u.id }, { ...u, _id: u.id }, { upsert: true }); }

@@ -339,8 +339,21 @@
         h('div', { class: 'sec' }, 'Avatar'),
         h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
         u ? h('label', { class: 'row', style: 'margin-top:14px' }, f.ativo, 'Ativo (desmarque para quem saiu do time; o histórico é mantido)') : '',
-        f.msg, h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'button', onclick: salvar }, u ? 'Salvar alterações' : 'Cadastrar atendente')));
+        f.msg, h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
+          u ? h('button', { class: 'link-excluir', type: 'button', onclick: excluir }, 'Excluir atendente') : h('span'),
+          h('button', { class: 'btn primary', type: 'button', onclick: salvar }, u ? 'Salvar alterações' : 'Cadastrar atendente')));
       desenhaAvatar();
+    }
+    async function excluir() {
+      const u = A.lista.find(a => a.id === A.sel);
+      if (!u || !confirm(`Excluir ${u.nome} para sempre?
+
+Os lançamentos e bônus dele(a) também serão apagados e não dá para desfazer.
+Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
+      try {
+        await api('DELETE', '/admin/atendentes/' + u.id);
+        toast('Atendente excluído.'); A.sel = null; await carregar(); desenhaLista(); desenhaForm();
+      } catch (e) { f.msg.textContent = e.message; }
     }
     async function salvar() {
       f.msg.textContent = '';
