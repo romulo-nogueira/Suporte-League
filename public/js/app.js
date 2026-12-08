@@ -43,7 +43,7 @@
     return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
   }
 
-  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast };
+  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast, abrirPerfil };
 
   /* ---------- login ---------- */
   function telaLogin() {
@@ -93,6 +93,51 @@
     }
     document.body.append(ov);
     ir('lanc');
+  }
+
+  /* ---------- modal "Meu perfil": o próprio usuário troca avatar e senha ---------- */
+  function abrirPerfil(user, aoSalvar) {
+    const prevFocus = document.activeElement;
+    const P = { emoji: (user.avatar || {}).emoji || '', cor: (user.avatar || {}).cor || CORES[0] };
+    const prev = h('div'), emojis = h('div', { class: 'emojis' }), cores = h('div', { class: 'cores' }), msg = h('p', { class: 'err', role: 'alert' });
+    const atual = h('input', { type: 'password', autocomplete: 'current-password' });
+    const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'mínimo 6 caracteres' });
+    const repete = h('input', { type: 'password', autocomplete: 'new-password' });
+    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
+    const onKey = e => { if (e.key === 'Escape') fechar(); };
+    function desenha() {
+      prev.replaceChildren(avatar({ nome: user.nome, avatar: P }, 56));
+      emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.emoji), title: 'Iniciais', onclick: () => { P.emoji = ''; desenha(); } }, 'Aa'),
+        ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(P.emoji === e), onclick: () => { P.emoji = e; desenha(); } }, e)));
+      cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(P.cor === c), onclick: () => { P.cor = c; desenha(); } })));
+    }
+    async function salvar() {
+      msg.textContent = '';
+      const dados = { avatar: { emoji: P.emoji, cor: P.cor } };
+      if (atual.value || nova.value || repete.value) {
+        if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
+        if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
+        dados.senhaAtual = atual.value; dados.novaSenha = nova.value;
+      }
+      try {
+        const r = await api('PUT', '/meu-perfil', dados);
+        Object.assign(user, r.user);
+        toast(dados.novaSenha ? 'Perfil e senha atualizados.' : 'Perfil atualizado.');
+        fechar(); if (aoSalvar) aoSalvar();
+      } catch (e) { msg.textContent = e.message; }
+    }
+    const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
+        h('div', { class: 'm-body' },
+          h('div', { class: 'sec', style: 'margin-top:0' }, 'Avatar'),
+          h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
+          h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
+          h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
+          msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')))));
+    document.addEventListener('keydown', onKey);
+    document.body.append(ov);
+    desenha();
   }
 
   /* ----- aba 1: lançamento ----- */

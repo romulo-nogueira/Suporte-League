@@ -98,6 +98,22 @@ class Store {
     return e ? { erro: e } : { user: this.publico(novo) };
   }
 
+  /** O próprio usuário muda o avatar e/ou a senha (nome e login continuam com o administrador).
+   *  Trocar a senha exige a senha atual. */
+  async atualizarPerfil(id, d) {
+    const u = await this.userById(id);
+    if (!u) return { erro: 'Usuário não encontrado.' };
+    const novo = { ...u };
+    if (d.avatar) novo.avatar = this._avatar(d.avatar);
+    if (d.novaSenha) {
+      if (!confereSenha(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
+      if (String(d.novaSenha).length < 6) return { erro: 'A nova senha precisa ter pelo menos 6 caracteres.' };
+      Object.assign(novo, hashSenha(String(d.novaSenha)));
+    }
+    const e = await this._gravarUser(novo);
+    return e ? { erro: e } : { user: this.publico(novo) };
+  }
+
   /* ----- metas / regras (com data de início de vigência) ----- */
   listarConfigs() { return this.d.listConfigs(); }
   async configNaData(data) { return Scoring.configNaData(await this.d.listConfigs(), data).config; }

@@ -102,6 +102,18 @@ async function cenarios(nome, driver) {
   assert.ok((await s.criarUsuario({ nome: 'Zeca 2', usuario: 'zeca', senha: 'abc123' })).user, t('login liberado para novo cadastro'));
   await s.excluirAtendente((await s.userByLogin('zeca')).id);
 
+  // perfil próprio: avatar e senha
+  const pf = (await s.criarUsuario({ nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc123' })).user;
+  const pf1 = await s.atualizarPerfil(pf.id, { avatar: { emoji: '🦊', cor: '#1FA463' } });
+  assert.ok(pf1.user && pf1.user.avatar.emoji === '🦊' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
+  assert.ok(confereSenha('abc123', await s.userByLogin('perfil')), t('avatar não muda a senha'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'errada', novaSenha: 'novaaa1' })).erro, t('senha atual errada é recusada'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc123', novaSenha: '123' })).erro, t('nova senha curta é recusada'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc123', novaSenha: 'novaaa1' })).user, t('troca a senha'));
+  const upf = await s.userByLogin('perfil');
+  assert.ok(confereSenha('novaaa1', upf) && !confereSenha('abc123', upf), t('só a senha nova vale'));
+  await s.excluirAtendente(pf.id);
+
   // reabrir (persistência)
   await driver.close();
   return s;

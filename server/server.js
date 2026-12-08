@@ -86,6 +86,20 @@ async function api(req, res, url) {
     return json(res, 200, { user: u ? store.publico(u) : null });
   }
 
+  /* perfil próprio: avatar e senha (a senha atual é exigida; erros repetidos entram no limite de tentativas) */
+  if (rota === 'PUT /api/meu-perfil') {
+    const u = await usuarioLogado(req);
+    if (!u) throw erro(401, 'Sessão expirada. Entre novamente.');
+    const f = falhas.get(ip);
+    if (f && f.ate > Date.now() && f.n >= 10) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
+    const r = await store.atualizarPerfil(u.id, await corpo(req));
+    if (r.erro) {
+      if (r.senha) falhas.set(ip, { n: (f && f.ate > Date.now() ? f.n : 0) + 1, ate: Date.now() + 600e3 });
+      throw erro(400, r.erro);
+    }
+    return json(res, 200, r);
+  }
+
   /* quem está logado (atendente ou administrador) abre o painel de ranking pelo botão, sem precisar saber o token */
   if (rota === 'GET /api/ranking-link') {
     if (!await usuarioLogado(req)) throw erro(401, 'Sessão expirada. Entre novamente.');
