@@ -184,7 +184,7 @@
   function desenha(d) {
     const resto = d.top.slice(3);
     $.replaceChildren(
-      h('header', { class: 'rk-top' }, h('div', {}, h('h1', { title: 'Clique para comemorar!', onclick: () => confete(220) }, '🏆 Suporte League'), h('div', { class: 'rk-sub' }, 'Ranking do time'), h('p', { class: 'muted' }, 'Temporada de ' + mesNome(d.mes) + (d.atualizadoEm ? ' · atualizado até ' + dataBR(d.atualizadoEm) : ''))),
+      h('header', { class: 'rk-top' }, h('div', {}, h('h1', { class: 'logo', title: 'Clique para comemorar!', onclick: () => confete(220) }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('div', { class: 'rk-sub' }, 'Ranking do time'), h('p', { class: 'muted' }, 'Temporada de ' + mesNome(d.mes) + (d.atualizadoEm ? ' · atualizado até ' + dataBR(d.atualizadoEm) : ''))),
         h('p', { class: 'muted rk-nota' }, 'Só pontos: os indicadores de cada pessoa ficam na área individual.')),
       !d.top.length ? h('div', { class: 'card entra', style: 'text-align:center;padding:48px' }, h('h2', {}, '🚀 A temporada está começando'), h('p', { class: 'muted' }, 'Assim que os primeiros resultados forem lançados, o ranking aparece aqui.')) : h('div', {},
         podio(d.top),
