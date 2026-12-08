@@ -130,6 +130,14 @@ async function painelRanking(store, mes) {
     destaque = { data: ultima, pessoas: dia.filter(e => e.total === max).slice(0, 3).map(e => pessoa(e.userId, { pontos: e.total })) };
   }
 
+  // ranking do dia anterior (esteira): último dia com lançamentos ANTES de hoje; pontos do dia, do melhor para o pior
+  const dAnt = datas.filter(x => x < hojeStr).pop();
+  let ontem = null;
+  if (dAnt) {
+    const dia = todas.filter(e => e.data === dAnt).sort((a, b) => b.total - a.total);
+    ontem = { data: dAnt, lista: dia.map(e => pessoa(e.userId, { pontos: e.total, pos: 1 + dia.filter(x => x.total > e.total).length })) };
+  }
+
   // maiores evoluções: média por dia nos últimos 7 dias lançados contra os 7 anteriores (cada um contra si mesmo)
   const rec = new Set(datas.slice(-7)), ant = new Set(datas.slice(-14, -7));
   const media = (id, set) => { const l = todas.filter(e => e.userId === id && set.has(e.data)); return l.length ? l.reduce((s, e) => s + e.total, 0) / l.length : null; };
@@ -139,7 +147,7 @@ async function painelRanking(store, mes) {
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
   const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, destaque, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
+  return { mes, atualizadoEm: ultima || null, top, destaque, ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };
