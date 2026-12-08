@@ -1,0 +1,119 @@
+'use strict';
+/* Teste de contrato: os mesmos cenários rodam em cada driver de armazenamento.
+ *   npm test                       → JSON (pasta temporária) + MongoDB falso em memória
+ *   MONGODB_URI_TESTE=... MONGODB_DB_TESTE=ranking_teste npm test   → também contra um MongoDB real
+ *     (o nome do banco precisa terminar em "_teste": o teste APAGA tudo nele) */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Store } = require('../server/store.js');
+const JsonDriver = require('../server/drivers/json.js');
+const MongoDriver = require('../server/drivers/mongo.js');
+const Fake = require('./fake-mongo.js');
+const Scoring = require('../public/js/scoring.js');
+
+async function cenarios(nome, driver) {
+  await driver.init();
+  await driver.dropAll();
+  const s = await Store.comDriver(driver);
+  const t = (m) => `[${nome}] ${m}`;
+
+  // metas padrão criadas na primeira abertura
+  assert.strictEqual((await s.listarConfigs()).length, 1, t('config padrão'));
+
+  // usuários
+  assert.ok(!(await s.existeAdmin()), t('sem admin no início'));
+  const adm = await s.criarUsuario({ nome: 'Chefe', usuario: 'Chefe', senha: 'segredo1' }, 'admin');
+  assert.ok(adm.user && await s.existeAdmin(), t('cria admin'));
+  const ana = (await s.criarUsuario({ nome: 'Ana Souza', usuario: 'ana', senha: 'abc123', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
+  assert.ok(ana && ana.id, t('cria atendente'));
+  assert.ok((await s.criarUsuario({ nome: 'Outra Ana', usuario: 'ANA', senha: 'abc123' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
+  assert.ok((await s.criarUsuario({ nome: 'X', usuario: 'x1', senha: '123' })).erro, t('senha curta'));
+  const bia = (await s.criarUsuario({ nome: 'Bia Lima', usuario: 'bia', senha: 'abc123' })).user;
+  assert.strictEqual((await s.userByLogin(' Ana ')).id, ana.id, t('busca por login'));
+  const { confereSenha } = require('../server/store.js');
+  assert.ok(confereSenha('abc123', await s.userByLogin('ana')) && !confereSenha('errada', await s.userByLogin('ana')), t('senha com hash'));
+  assert.strictEqual((await s.listarAtendentes()).length, 2, t('lista só atendentes'));
+  assert.ok((await s.atualizarAtendente(bia.id, { nome: 'Bia', usuario: 'ana' })).erro, t('editar para usuário já usado'));
+  const ed = await s.atualizarAtendente(bia.id, { nome: 'Bia L.', usuario: 'bia', ativo: false, senha: 'nova123' });
+  assert.ok(ed.user && ed.user.ativo === false && ed.user.nome === 'Bia L.', t('editar/desativar'));
+  assert.ok(confereSenha('nova123', await s.userByLogin('bia')), t('troca de senha'));
+  assert.ok(!('hash' in ed.user) && !('salt' in ed.user), t('não expõe hash'));
+
+  // lançamentos
+  const dado = { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55 };
+  const l = await s.lancar('2026-12-08', ana.id, dado);
+  assert.ok(l.entrada && l.entrada.total > 0 && l.entrada.csatMedia === 4.6, t('lança e calcula'));
+  assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, notas: {} })).erro, t('exige avaliações'));
+  assert.ok((await s.lancar('2026-12-08', 'inexistente', dado)).erro, t('atendente inexistente'));
+  await s.lancar('2026-12-08', ana.id, { ...dado, atend: 60 });
+  assert.strictEqual((await s.entradas({ data: '2026-12-08' })).length, 1, t('mesmo dia substitui'));
+  await s.lancar('2026-12-09', ana.id, dado);
+  await s.lancar('2027-01-02', ana.id, dado);
+  assert.strictEqual((await s.entradas({ desde: '2026-12-01', ate: '2026-12-31' })).length, 2, t('filtro por período'));
+  assert.strictEqual((await s.entradas({ userId: ana.id })).length, 3, t('filtro por atendente'));
+  assert.ok(!('_id' in (await s.entradas({ data: '2026-12-09' }))[0]), t('sem _id nas respostas'));
+  await s.excluirLancamento('2026-12-09', ana.id);
+  assert.strictEqual((await s.entradas({})).length, 2, t('exclui'));
+
+  // metas com vigência: o passado mantém os pontos gravados
+  const antes = (await s.entradas({ data: '2026-12-08' }))[0].total;
+  const nova = JSON.parse(JSON.stringify(await s.configNaData('2026-12-08')));
+  nova.indicadores.csat.meta = 4.0;
+  assert.strictEqual(await s.salvarConfig('2027-01-01', nova), '', t('salva meta nova'));
+  assert.strictEqual((await s.entradas({ data: '2026-12-08' }))[0].total, antes, t('passado intacto'));
+  assert.strictEqual((await s.configNaData('2026-12-31')).indicadores.csat.meta, 4.5, t('meta antiga antes da vigência'));
+  assert.strictEqual((await s.configNaData('2027-01-01')).indicadores.csat.meta, 4.0, t('meta nova na vigência'));
+  // CSAT 4,6: contra meta 4,5 vale 105 pontos; contra meta 4,0 (nova vigência) bate o teto de 120
+  assert.strictEqual((await s.entradas({ data: '2026-12-08' }))[0].pontos.csat, 105, t('pontos antigos com meta 4,5'));
+  assert.strictEqual((await s.lancar('2027-01-03', ana.id, dado)).entrada.pontos.csat, 120, t('usa a meta vigente no lançamento novo'));
+  const ruim = JSON.parse(JSON.stringify(nova)); ruim.indicadores.csat.peso = 50;
+  assert.ok((await s.salvarConfig('2027-02-01', ruim)).includes('100'), t('rejeita pesos != 100'));
+  assert.ok(await s.salvarConfig('01/02/2027', nova), t('rejeita data inválida'));
+  assert.strictEqual((await s.listarConfigs()).length, 2, t('versões de metas'));
+
+  // bônus manuais
+  const b1 = await s.concederBonus({ userId: ana.id, data: '2026-12-08', pontos: 10, tipo: 'elogio', motivo: 'Elogio do cliente' });
+  assert.ok(b1.bonus && b1.bonus.pontos === 10 && b1.bonus.tipo === 'elogio', t('concede bônus'));
+  assert.ok((await s.concederBonus({ userId: ana.id, data: '2026-12-08', pontos: -5 })).erro, t('bônus negativo recusado'));
+  assert.ok((await s.concederBonus({ userId: ana.id, data: '2026-12-08', pontos: 500 })).erro, t('bônus grande demais'));
+  assert.ok((await s.concederBonus({ userId: 'nao-existe', data: '2026-12-08', pontos: 5 })).erro, t('bônus p/ atendente inexistente'));
+  assert.ok((await s.concederBonus({ userId: ana.id, data: 'ontem', pontos: 5 })).erro, t('bônus com data inválida'));
+  const b2 = await s.concederBonus({ userId: ana.id, data: '2026-12-09', pontos: 5 });
+  assert.strictEqual(b2.bonus.motivo, 'Bônus', t('motivo padrão'));
+  assert.strictEqual((await s.listarBonus({ desde: '2026-12-01', ate: '2026-12-31' })).length, 2, t('lista bônus do mês'));
+  assert.strictEqual((await s.listarBonus({ userId: 'outro' })).length, 0, t('filtra bônus por atendente'));
+  assert.ok(!('_id' in (await s.listarBonus({}))[0]), t('bônus sem _id'));
+  await s.excluirBonus(b2.bonus.id);
+  assert.strictEqual((await s.listarBonus({})).length, 1, t('exclui bônus'));
+
+  // reabrir (persistência)
+  await driver.close();
+  return s;
+}
+
+(async () => {
+  // 1) JSON
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-'));
+  await cenarios('json', new JsonDriver(dir));
+  // persistência real do arquivo: reabre e confere
+  const j2 = new JsonDriver(dir); await j2.init();
+  assert.strictEqual((await j2.listUsers()).length, 3, '[json] persistiu usuários');
+  assert.strictEqual((await j2.listEntries()).length, 3, '[json] persistiu lançamentos');
+  assert.strictEqual((await j2.listBonus()).length, 1, '[json] persistiu bônus');
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // 2) MongoDB falso
+  await cenarios('mongo-falso', new MongoDriver('mongodb://falso', 'ranking_teste', Fake));
+  await Promise.resolve();
+
+  // 3) MongoDB real (opcional)
+  if (process.env.MONGODB_URI_TESTE) {
+    const db = process.env.MONGODB_DB_TESTE || '';
+    if (!/_teste$/.test(db)) throw new Error('Defina MONGODB_DB_TESTE com um nome terminando em "_teste" (o teste apaga o banco).');
+    await cenarios('mongo-real', new MongoDriver(process.env.MONGODB_URI_TESTE, db));
+    console.log('store: MongoDB real ok');
+  }
+  console.log('store: ok');
+})().catch(e => { console.error(e); process.exit(1); });

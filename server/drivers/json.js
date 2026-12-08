@@ -1,0 +1,71 @@
+'use strict';
+/* Driver em arquivo JSON (data/db.json): para desenvolvimento, demonstração e testes. Mesma interface do driver MongoDB. */
+const fs = require('fs');
+const path = require('path');
+
+class JsonDriver {
+  constructor(dir = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data')) {
+    this.tipo = 'arquivo JSON';
+    this.dir = dir; this.file = path.join(dir, 'db.json');
+  }
+  async init() {
+    fs.mkdirSync(this.dir, { recursive: true });
+    this.db = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : { users: [], configs: [], entries: [], bonus: [] };
+    if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
+    this._save();
+  }
+  _save() {
+    const tmp = this.file + '.tmp';   // gravação atômica
+    fs.writeFileSync(tmp, JSON.stringify(this.db, null, 1));
+    fs.renameSync(tmp, this.file);
+  }
+  async close() { /* nada a fechar */ }
+
+  async userByUsuario(usuario) { return this.db.users.find(u => u.usuario === usuario) || null; }
+  async userById(id) { return this.db.users.find(u => u.id === id) || null; }
+  async listUsers() { return [...this.db.users]; }
+  /** Grava (cria ou substitui por id). Lança { duplicado: true } se o usuário (login) já pertence a outro id. */
+  async saveUser(u) {
+    if (this.db.users.some(x => x.usuario === u.usuario && x.id !== u.id)) throw Object.assign(new Error('usuario duplicado'), { duplicado: true });
+    const i = this.db.users.findIndex(x => x.id === u.id);
+    if (i >= 0) this.db.users[i] = u; else this.db.users.push(u);
+    this._save();
+  }
+
+  async listConfigs() { return this.db.configs.map(c => ({ ...c })); }
+  async saveConfig(c) {
+    const i = this.db.configs.findIndex(x => x.from === c.from);
+    if (i >= 0) this.db.configs[i] = c; else this.db.configs.push(c);
+    this.db.configs.sort((a, b) => a.from.localeCompare(b.from));
+    this._save();
+  }
+
+  /** filtros opcionais: data (dia exato), desde / ate (YYYY-MM-DD, inclusivos), userId */
+  async listEntries({ data, desde, ate, userId } = {}) {
+    return this.db.entries.filter(e => (!data || e.data === data) && (!desde || e.data >= desde) && (!ate || e.data <= ate) && (!userId || e.userId === userId));
+  }
+  async saveEntry(reg) {
+    const i = this.db.entries.findIndex(e => e.data === reg.data && e.userId === reg.userId);
+    if (i >= 0) this.db.entries[i] = reg; else this.db.entries.push(reg);
+    this._save();
+  }
+  async deleteEntry(data, userId) {
+    const n = this.db.entries.length;
+    this.db.entries = this.db.entries.filter(e => !(e.data === data && e.userId === userId));
+    if (this.db.entries.length !== n) this._save();
+  }
+  /** Bônus manuais: { id, userId, data, pontos, tipo, motivo, criadoEm } */
+  async listBonus({ desde, ate, userId } = {}) {
+    return this.db.bonus.filter(b => (!desde || b.data >= desde) && (!ate || b.data <= ate) && (!userId || b.userId === userId));
+  }
+  async saveBonus(b) {
+    const i = this.db.bonus.findIndex(x => x.id === b.id);
+    if (i >= 0) this.db.bonus[i] = b; else this.db.bonus.push(b);
+    this._save();
+  }
+  async deleteBonus(id) { this.db.bonus = this.db.bonus.filter(b => b.id !== id); this._save(); }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [] }; this._save(); }
+}
+
+module.exports = JsonDriver;

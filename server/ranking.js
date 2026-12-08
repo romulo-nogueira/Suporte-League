@@ -1,0 +1,136 @@
+'use strict';
+/* Cálculos de ranking e do painel individual. Só devolve ao atendente os DADOS DELE e a POSIÇÃO no time,
+ * nunca números de colegas. */
+const Scoring = require('../public/js/scoring.js');
+const { NIVEIS, nivelDe, SEQUENCIA, MISSAO, pontosPorUsuario, conquistas, addDias, segundaDe, limitesDoMes, missoesSemanais, missoesPagasNoMes } = require('./gamificacao.js');
+const { hoje } = require('./store.js');
+
+const r1 = n => Math.round(n * 10) / 10;
+const somaNotas = es => { const t = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; for (const e of es) for (const k of [1, 2, 3, 4, 5]) t[k] += e.notas[k] || 0; return t; };
+
+/** Posição (1 = melhor): 1 + quantos têm valor estritamente maior. Empates dividem a posição. */
+function posicao(valores, id) {
+  const meu = valores.get(id) || 0;
+  let pos = 1;
+  for (const [k, v] of valores) if (k !== id && v > meu) pos++;
+  return pos;
+}
+
+/** Resumo de uma semana da missão. `userId` opcional: inclui o resultado da própria pessoa (nunca o dos colegas). */
+function resumoMissao(semana, inicio, metaPadrao, userId) {
+  if (!semana) return { inicio, fim: addDias(inicio, 6), status: 'andamento', meta: metaPadrao, participantes: 0, bateram: 0, bonus: MISSAO.bonus, voce: null };
+  const r = { inicio: semana.inicio, fim: semana.fim, status: semana.status, meta: semana.meta, participantes: semana.participantes.length, bateram: semana.bateram.length, bonus: semana.bonus, voce: null };
+  if (userId && semana.csat[userId] != null) r.voce = { csat: semana.csat[userId], bateu: semana.bateram.includes(userId) };
+  return r;
+}
+/** Semana atual (do calendário) e a anterior, a partir das semanas já avaliadas. */
+function missaoRecente(missoes, hojeStr, metaPadrao, userId) {
+  const atual = segundaDe(hojeStr), ant = addDias(atual, -7);
+  const sAnt = missoes.find(m => m.inicio === ant);
+  return {
+    atual: resumoMissao(missoes.find(m => m.inicio === atual), atual, metaPadrao, userId),
+    anterior: sAnt ? resumoMissao(sAnt, ant, metaPadrao, userId) : null
+  };
+}
+
+async function painelAtendente(store, userId, mes) {
+  const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id);
+  const hojeStr = hoje();
+  const configs = await store.listarConfigs();
+
+  // entradas das semanas inteiras que tocam o mês (para a missão); as do mês são as que começam com "mes"
+  const dasSemanas = (await store.entradas(limitesDoMes(mes))).filter(e => ativos.includes(e.userId));
+  const doMes = dasSemanas.filter(e => e.data.startsWith(mes));
+  const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ativos.includes(b.userId));
+  const pagas = missoesPagasNoMes(missoesSemanais(dasSemanas, configs, hojeStr), mes);
+
+  const P = pontosPorUsuario(doMes, bonusMes, pagas);   // base + sequência + bônus + missão de cada atendente
+  const pontos = new Map(ativos.map(id => [id, P.has(id) ? P.get(id).total : 0])), cinco = new Map(ativos.map(id => [id, 0]));
+  for (const e of doMes) cinco.set(e.userId, cinco.get(e.userId) + (e.notas[5] || 0));
+
+  const meus = doMes.filter(e => e.userId === userId).sort((a, b) => a.data.localeCompare(b.data));
+  const ultimo = meus[meus.length - 1] || null;
+  const pontosMes = pontos.get(userId) || 0;
+  const meu = P.get(userId) || { base: 0, sequencia: 0, bonus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } };
+  const diaUltimo = ultimo && meu.seq.dias.find(d => d.data === ultimo.data);
+
+  // agregados do mês: CSAT pelas notas somadas; FCR e TMA ponderados por atendimentos
+  const notasMes = somaNotas(meus), nAval = Object.values(notasMes).reduce((a, b) => a + b, 0);
+  const atend = meus.reduce((s, e) => s + e.atend, 0);
+  const pond = f => (atend ? meus.reduce((s, e) => s + f(e) * e.atend, 0) / atend : meus.length ? meus.reduce((s, e) => s + f(e), 0) / meus.length : null);
+  const mensal = meus.length ? {
+    csat: nAval ? Math.round(Scoring.csatMedia(notasMes) * 100) / 100 : null,
+    fcr: Math.round(pond(e => e.fcr) * 10) / 10,
+    tma: Math.round(pond(e => e.tmaSeg)),
+    prod: Math.round(atend / meus.length * 10) / 10   // média por dia
+  } : null;
+
+  const cfg = await store.configNaData(ultimo ? ultimo.data : mes + '-28');
+
+  // missão da semana atual e da anterior (independem do mês escolhido)
+  const recentes = (await store.entradas({ desde: addDias(segundaDe(hojeStr), -7) })).filter(e => ativos.includes(e.userId));
+  const missao = missaoRecente(missoesSemanais(recentes, configs, hojeStr), hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta, userId);
+  missao.mes = { cumpridas: pagas.filter(m => m.participantes.includes(userId)).length, pontos: meu.missao };
+
+  // conquistas usam o histórico inteiro do atendente
+  const todasMinhas = await store.entradas({ userId }), todosBonus = await store.listarBonus({ userId });
+  return {
+    pontosDetalhe: { base: meu.base, sequencia: meu.sequencia, bonus: meu.bonus, missao: meu.missao },
+    sequencia: { atual: meu.seq.atual, melhor: meu.seq.melhor, bonusUltimoDia: diaUltimo ? diaUltimo.bonus : 0, ...SEQUENCIA },
+    missao,
+    bonusMes: bonusMes.filter(b => b.userId === userId).sort((x, y) => y.data.localeCompare(x.data)).map(b => ({ data: b.data, pontos: b.pontos, motivo: b.motivo, tipo: b.tipo })),
+    conquistas: conquistas(todasMinhas, todosBonus),
+    mes,
+    metas: cfg,
+    ultimo: ultimo && { data: ultimo.data, total: ultimo.total, bonusSequencia: diaUltimo ? diaUltimo.bonus : 0, pontos: ultimo.pontos, trava: ultimo.trava, valores: { csat: ultimo.csatMedia, fcr: ultimo.fcr, tma: ultimo.tmaSeg, prod: ultimo.atend }, notas: ultimo.notas },
+    mensal,
+    pontosMes,
+    diasLancados: meus.length,
+    posicao: { geral: posicao(pontos, userId), de: ativos.length, notas5: posicao(cinco, userId), semDados: !meus.length },
+    nivel: nivelDe(pontosMes),
+    niveis: NIVEIS,
+    notasMes,
+    evolucao: meus.map(e => ({ data: e.data, total: e.total }))
+  };
+}
+
+/** Painel público: só nome, avatar e PONTOS. Mostra o top 5, o destaque do dia, as maiores evoluções e o andamento
+ *  da missão do time (só contagens); nunca indicadores, notas ou a parte de baixo da tabela. */
+async function painelRanking(store, mes) {
+  const ativos = new Map((await store.listarAtendentes()).filter(u => u.ativo).map(u => [u.id, u]));
+  const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.nome, avatar: u.avatar, ...extra }; };
+  const hojeStr = hoje();
+  // busca a temporada + 45 dias antes do início dela (cobre as semanas das pontas e as duas últimas semanas lançadas)
+  const desde = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1) - 45 * 864e5).toISOString().slice(0, 10);
+  const todas = (await store.entradas({ desde })).filter(e => ativos.has(e.userId));
+  const configs = await store.listarConfigs();
+  const missoes = missoesSemanais(todas, configs, hojeStr);
+
+  // temporada (mês): dias + sequência + bônus + missão
+  const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ativos.has(b.userId));
+  const P = pontosPorUsuario(todas.filter(e => e.data.startsWith(mes)), bonusMes, missoesPagasNoMes(missoes, mes));
+  const ordenado = [...P].filter(([id]) => ativos.has(id)).map(([id, v]) => [id, v.total]).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]);
+  const top = ordenado.slice(0, 5).map(([id, p]) => pessoa(id, { pos: 1 + ordenado.filter(x => x[1] > p).length, pontos: p, nivel: { nome: nivelDe(p).atual.nome, cor: nivelDe(p).atual.cor } }));
+
+  // destaque do dia: maior pontuação na data mais recente com lançamentos (até 3 em caso de empate)
+  const datas = [...new Set(todas.map(e => e.data))].sort();
+  let destaque = null;
+  const ultima = datas[datas.length - 1];
+  if (ultima) {
+    const dia = todas.filter(e => e.data === ultima), max = Math.max(...dia.map(e => e.total));
+    destaque = { data: ultima, pessoas: dia.filter(e => e.total === max).slice(0, 3).map(e => pessoa(e.userId, { pontos: e.total })) };
+  }
+
+  // maiores evoluções: média por dia nos últimos 7 dias lançados contra os 7 anteriores (cada um contra si mesmo)
+  const rec = new Set(datas.slice(-7)), ant = new Set(datas.slice(-14, -7));
+  const media = (id, set) => { const l = todas.filter(e => e.userId === id && set.has(e.data)); return l.length ? l.reduce((s, e) => s + e.total, 0) / l.length : null; };
+  const evolucao = [...ativos.keys()].map(id => [id, media(id, rec), media(id, ant)])
+    .filter(([, a, b]) => a != null && b != null && a - b > 0)
+    .map(([id, a, b]) => pessoa(id, { delta: r1(a - b) }))
+    .sort((x, y) => y.delta - x.delta).slice(0, 3);
+
+  const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
+  return { mes, atualizadoEm: ultima || null, top, destaque, evolucao, missao: { atual: missao.atual, anterior: missao.anterior } };
+}
+
+module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };

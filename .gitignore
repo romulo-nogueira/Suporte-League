@@ -1,0 +1,5 @@
+data/
+data-demo/
+data-demo.log
+node_modules/
+.env

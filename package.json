@@ -1,0 +1,19 @@
+{
+  "name": "plataforma-ranking",
+  "version": "0.2.0",
+  "description": "Plataforma de acompanhamento e gamificação para atendentes",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "start:env": "node --env-file=.env server/server.js",
+    "test": "node test/scoring.test.js && node test/gamificacao.test.js && node test/store.test.js",
+    "demo": "node tools/demo.mjs",
+    "migrar": "node --env-file=.env tools/migrar-para-mongo.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.22.0"
+  }
+}

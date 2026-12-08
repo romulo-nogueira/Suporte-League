@@ -1,0 +1,143 @@
+'use strict';
+/* Regras de negócio sobre o armazenamento. A persistência fica nos drivers (server/drivers):
+ *   MONGODB_URI definida → MongoDB · caso contrário → arquivo JSON local (DATA_DIR/db.json). */
+const crypto = require('crypto');
+const Scoring = require('../public/js/scoring.js');
+
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function hashSenha(senha, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(String(senha), salt, 64).toString('hex') };
+}
+function confereSenha(senha, u) {
+  const h = crypto.scryptSync(String(senha), u.salt, 64);
+  const ref = Buffer.from(u.hash, 'hex');
+  return h.length === ref.length && crypto.timingSafeEqual(h, ref);
+}
+
+class Store {
+  constructor(driver) { this.d = driver; }
+
+  /** Escolhe o driver pelo ambiente e prepara o banco. */
+  static async abrir(env = process.env) {
+    const driver = env.MONGODB_URI
+      ? new (require('./drivers/mongo.js'))(env.MONGODB_URI, env.MONGODB_DB || 'ranking')
+      : new (require('./drivers/json.js'))();
+    return Store.comDriver(driver);
+  }
+  static async comDriver(driver) {
+    await driver.init();
+    const s = new Store(driver);
+    if (!(await driver.listConfigs()).length) await driver.saveConfig({ from: '2000-01-01', config: Scoring.CONFIG_PADRAO });
+    return s;
+  }
+  get tipo() { return this.d.tipo; }
+  close() { return this.d.close(); }
+
+  /* ----- usuários ----- */
+  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar }; }
+  userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
+  userById(id) { return this.d.userById(String(id)); }
+  async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
+  async listarAtendentes() {
+    return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  async _validarUser(d, atual) {
+    const nome = String(d.nome || '').trim().slice(0, 60);
+    const usuario = String(d.usuario || '').trim().toLowerCase();
+    if (!nome) return 'Informe o nome.';
+    if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return 'Usuário: 3 a 30 caracteres (letras minúsculas, números, ponto, hífen ou _).';
+    const outro = await this.d.userByUsuario(usuario);
+    if (outro && (!atual || outro.id !== atual.id)) return 'Este usuário já existe.';
+    if (!atual && String(d.senha || '').length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
+    if (atual && d.senha && String(d.senha).length < 6) return 'A nova senha precisa ter pelo menos 6 caracteres.';
+    return { nome, usuario };
+  }
+  _avatar(a) {
+    const cor = /^#[0-9a-fA-F]{6}$/.test(a && a.cor) ? a.cor : '#2F6FDE';
+    const emoji = a && typeof a.emoji === 'string' ? Array.from(a.emoji).slice(0, 2).join('') : '';
+    return { emoji, cor };
+  }
+  async _gravarUser(u) {
+    try { await this.d.saveUser(u); return null; }
+    catch (e) { if (e.duplicado) return 'Este usuário já existe.'; throw e; }   // corrida entre dois cadastros iguais
+  }
+  async criarUsuario(d, papel = 'atendente') {
+    const v = await this._validarUser(d, null);
+    if (typeof v === 'string') return { erro: v };
+    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), criadoEm: new Date().toISOString() };
+    const e = await this._gravarUser(u);
+    return e ? { erro: e } : { user: this.publico(u) };
+  }
+  async atualizarAtendente(id, d) {
+    const u = await this.userById(id);
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    const v = await this._validarUser(d, u);
+    if (typeof v === 'string') return { erro: v };
+    const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? hashSenha(d.senha) : {}) };
+    const e = await this._gravarUser(novo);
+    return e ? { erro: e } : { user: this.publico(novo) };
+  }
+
+  /* ----- metas / regras (com data de início de vigência) ----- */
+  listarConfigs() { return this.d.listConfigs(); }
+  async configNaData(data) { return Scoring.configNaData(await this.d.listConfigs(), data).config; }
+  async salvarConfig(from, config) {
+    if (!DATA_RE.test(from)) return 'Data de início inválida.';
+    const erro = Scoring.validarConfig(config);
+    if (erro) return erro;
+    const limpo = { indicadores: {}, travaCsatMin: config.travaCsatMin, teto: config.teto };
+    for (const k of Scoring.INDICADORES) {
+      const i = config.indicadores[k], base = Scoring.CONFIG_PADRAO.indicadores[k];
+      limpo.indicadores[k] = { nome: base.nome, unidade: base.unidade, menorMelhor: base.menorMelhor, meta: i.meta, degrau: i.degrau, pontos: i.pontos, peso: i.peso };
+    }
+    await this.d.saveConfig({ from, config: limpo });
+    return '';
+  }
+
+  /* ----- lançamentos ----- */
+  entradas(filtro) { return this.d.listEntries(filtro); }
+  /** Os pontos são gravados com a meta vigente no dia do lançamento: mudar a meta depois não reescreve o passado. */
+  async lancar(data, userId, d) {
+    if (!DATA_RE.test(data)) return { erro: 'Data inválida.' };
+    const u = await this.userById(userId);
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    const notas = {};
+    for (const k of [1, 2, 3, 4, 5]) {
+      const n = Number(d.notas && d.notas[k] || 0);
+      if (!Number.isInteger(n) || n < 0 || n > 100000) return { erro: `Quantidade da nota ${k} inválida.` };
+      notas[k] = n;
+    }
+    const entrada = { tmaSeg: Number(d.tmaSeg), notas, fcr: Number(d.fcr), atend: Number(d.atend) };
+    if (!(entrada.tmaSeg > 0) || entrada.tmaSeg > 86400) return { erro: 'Informe o TMA (maior que zero).' };
+    if (!(entrada.fcr >= 0 && entrada.fcr <= 100)) return { erro: 'FCR deve ficar entre 0 e 100%.' };
+    if (!Number.isInteger(entrada.atend) || entrada.atend < 0 || entrada.atend > 100000) return { erro: 'Atendimentos inválido.' };
+    const calc = Scoring.calcular(await this.configNaData(data), entrada);
+    if (!calc) return { erro: 'Informe ao menos uma avaliação de CSAT.' };
+    const reg = { data, userId, ...entrada, csatMedia: calc.csatMedia, pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
+    await this.d.saveEntry(reg);
+    return { entrada: reg };
+  }
+  excluirLancamento(data, userId) { return this.d.deleteEntry(data, userId); }
+
+  /* ----- bônus manuais (reconhecimento: só somam pontos, nunca tiram) ----- */
+  listarBonus(filtro) { return this.d.listBonus(filtro); }
+  async concederBonus(d) {
+    const data = String(d.data || '');
+    if (!DATA_RE.test(data)) return { erro: 'Data inválida.' };
+    const u = await this.userById(String(d.userId || ''));
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    const pontos = Number(d.pontos);
+    if (!(pontos > 0 && pontos <= 100)) return { erro: 'Os pontos do bônus devem ficar entre 0,1 e 100.' };
+    const tipo = d.tipo === 'elogio' ? 'elogio' : 'outro';
+    const motivo = String(d.motivo || '').trim().slice(0, 120) || (tipo === 'elogio' ? 'Elogio de cliente' : 'Bônus');
+    const b = { id: crypto.randomUUID(), userId: u.id, data, pontos: Math.round(pontos * 10) / 10, tipo, motivo, criadoEm: new Date().toISOString() };
+    await this.d.saveBonus(b);
+    return { bonus: b };
+  }
+  excluirBonus(id) { return this.d.deleteBonus(String(id)); }
+}
+
+module.exports = { Store, hashSenha, confereSenha, hoje };

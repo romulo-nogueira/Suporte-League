@@ -1,0 +1,19 @@
+# Modelo para o Render (render.com). Os valores secretos são preenchidos no painel, nunca aqui.
+services:
+  - type: web
+    name: suporte-league
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    numInstances: 1               # as sessões ficam na memória: mantenha uma instância
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: COOKIE_SECURE, value: "1" }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: MONGODB_DB, value: ranking }
+      - { key: MONGODB_URI, sync: false }
+      - { key: ADMIN_USER, value: admin }
+      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: RANKING_TOKEN, sync: false }

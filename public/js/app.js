@@ -1,0 +1,367 @@
+/* Suporte League — interface (sem frameworks). Etapa 1: login + modal de administração. */
+(function () {
+  'use strict';
+  const S = Scoring;
+  const $app = document.getElementById('app');
+
+  /* ---------- utilitários ---------- */
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'style') el.style.cssText = v;
+      else if (v === true) el.setAttribute(k, '');
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+    return el;
+  }
+  let toastT;
+  function toast(msg) {
+    const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800);
+  }
+  async function api(method, path, body) {
+    const r = await fetch('/api' + path, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+    let d = null; try { d = await r.json(); } catch (e) { /* sem corpo */ }
+    if (!r.ok) { const e = new Error((d && d.erro) || 'Erro ' + r.status); e.status = r.status; throw e; }
+    return d;
+  }
+  const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const nf = (v, d = 1) => (v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const num = v => { const s = String(v).trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
+  const fmtMMSS = seg => `${Math.floor(seg / 60)}:${String(Math.round(seg % 60)).padStart(2, '0')}`;
+  function parseMMSS(s) {
+    const m = String(s).trim().match(/^(\d{1,3})(?::(\d{1,2}))?$/);
+    return m ? Number(m[1]) * 60 + Number(m[2] || 0) : NaN;
+  }
+
+  function avatar(u, size = 36) {
+    const a = u.avatar || {}, ini = (u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
+  }
+
+  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast };
+
+  /* ---------- login ---------- */
+  function telaLogin() {
+    const msg = h('p', { class: 'err', role: 'alert' });
+    const usuario = h('input', { type: 'text', autocomplete: 'username', required: true, autocapitalize: 'none' });
+    const senha = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+    const btn = h('button', { class: 'btn primary', type: 'submit' }, 'Entrar');
+    $app.replaceChildren(h('div', { class: 'login' }, h('form', {
+      onsubmit: async ev => {
+        ev.preventDefault(); msg.textContent = ''; btn.disabled = true;
+        try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); telaInicial(r.user); }
+        catch (e) { msg.textContent = e.message; btn.disabled = false; }
+      }
+    }, h('h1', {}, '🏆 Suporte League'), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
+    h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn)));
+    usuario.focus();
+  }
+
+  /* ---------- inicial ---------- */
+  function telaInicial(user) {
+    const sair = h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); telaLogin(); } }, 'Sair');
+    const corpo = user.papel === 'admin'
+      ? h('div', { class: 'card' }, h('h2', {}, 'Administração'), h('p', { class: 'muted', style: 'margin:6px 0 14px' }, 'Lance resultados, ajuste metas e gerencie os atendentes.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: abrirAdmin }, 'Abrir administração'),
+          h('button', { class: 'btn', onclick: async () => { try { window.open((await api('GET', '/admin/ranking-link')).caminho, '_blank', 'noopener'); } catch (e) { toast(e.message); } } }, 'Abrir painel de ranking ↗')))
+      : null;
+    if (user.papel !== 'admin') { const home = h('div', { class: 'home' }); $app.replaceChildren(home); window.renderAtendente(home, user); return; }
+    $app.replaceChildren(h('div', { class: 'home' }, h('div', { class: 'marca' }, '🏆 Suporte League'), h('div', { class: 'bar' }, h('div', { class: 'who' }, avatar(user, 40), user.nome), sair), corpo));
+    if (user.papel === 'admin') abrirAdmin();
+  }
+
+  /* ---------- modal de administração ---------- */
+  function abrirAdmin() {
+    const prevFocus = document.activeElement;
+    const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['atend', 'Atendentes']];
+    const body = h('div', { class: 'm-body' });
+    const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
+    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
+    const onKey = e => { if (e.key === 'Escape') fechar(); };
+    const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Administração' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Administração'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
+    document.addEventListener('keydown', onKey);
+    const render = {
+      lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, atend: abaAtendentes
+    };
+    function ir(id) {
+      tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
+      body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
+      render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
+    }
+    document.body.append(ov);
+    ir('lanc');
+  }
+
+  /* ----- aba 1: lançamento ----- */
+  async function abaLancamento(root) {
+    const L = { data: hoje(), atendentes: [], lanc: new Map(), config: null, sel: null };
+    const el = {};
+
+    async function carregar() {
+      const [a, d] = await Promise.all([api('GET', '/admin/atendentes'), api('GET', '/admin/lancamentos?data=' + L.data)]);
+      L.atendentes = a.atendentes.filter(x => x.ativo);
+      L.config = d.config;
+      L.lanc = new Map(d.lancamentos.map(l => [l.userId, l]));
+      if (!L.sel || !L.atendentes.some(x => x.id === L.sel)) L.sel = (L.atendentes.find(x => !L.lanc.has(x.id)) || L.atendentes[0] || {}).id || null;
+    }
+
+    function desenhaLista() {
+      const feitos = L.atendentes.filter(a => L.lanc.has(a.id)).length;
+      el.resumo.textContent = `${feitos} de ${L.atendentes.length} lançados`;
+      el.lista.replaceChildren(...L.atendentes.map(a => h('button', { type: 'button', 'aria-current': String(a.id === L.sel), onclick: () => { L.sel = a.id; desenhaLista(); desenhaForm(); } },
+        avatar(a, 30), h('span', { class: 'nm' }, a.nome), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
+      if (!L.atendentes.length) el.lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo. Cadastre na aba “Atendentes”.'));
+    }
+
+    function lerForm() {
+      const notas = {}; for (const k of [1, 2, 3, 4, 5]) notas[k] = el['n' + k].value === '' ? 0 : num(el['n' + k].value);
+      const mm = el.min.value === '' ? 0 : num(el.min.value), ss = el.seg.value === '' ? 0 : num(el.seg.value);
+      return { tmaSeg: el.min.value === '' && el.seg.value === '' ? NaN : mm * 60 + ss, notas, fcr: num(el.fcr.value), atend: num(el.atend.value) };
+    }
+
+    function previa() {
+      const e = lerForm(), c = S.calcular(L.config, e), I = L.config.indicadores;
+      if (!c || !Number.isInteger(e.atend)) {
+        el.previa.replaceChildren(h('p', { class: 'muted' }, 'Preencha todos os campos para ver a prévia dos pontos.'));
+        el.salvar.disabled = true; return;
+      }
+      el.salvar.disabled = false;
+      const tot = soma5(e.notas);
+      el.previa.replaceChildren(
+        h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', {}, h('div', { class: 'muted' }, 'Pontos do dia'), h('div', { class: 'tot' }, nf(c.total))), h('div', { class: 'muted' }, `CSAT médio ${nf(c.csatMedia, 2)} (${tot} avaliações)`)),
+        h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Indicador'), h('th', {}, 'Resultado'), h('th', {}, 'Meta'), h('th', {}, 'Pontos'), h('th', {}, 'Peso'))),
+          h('tbody', {}, S.INDICADORES.map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
+            h('td', {}, nf(c.pontos[k]) + (c.trava && (k === 'tma' || k === 'prod') ? ' ½' : '')), h('td', {}, I[k].peso + '%'))))),
+        c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então TMA e Produtividade valem metade (½).`) || '');
+    }
+    const soma5 = n => [1, 2, 3, 4, 5].reduce((s, k) => s + (n[k] || 0), 0);
+    const fmtVal = (k, v) => k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' ? nf(v, 1) + '%' : nf(v, 0);
+
+    function desenhaForm() {
+      const u = L.atendentes.find(a => a.id === L.sel);
+      if (!u) { el.form.replaceChildren(); return; }
+      const reg = L.lanc.get(u.id);
+      const campo = (id, rotulo, attrs) => { el[id] = h('input', { type: 'number', inputmode: 'decimal', oninput: previa, ...attrs }); return h('label', { class: 'f' }, rotulo, el[id]); };
+      el.form.replaceChildren(
+        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.nome), h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
+        h('div', { class: 'sec' }, 'TMA (tempo médio de atendimento)'),
+        h('div', { class: 'mmss' }, (el.min = h('input', { type: 'number', min: '0', inputmode: 'numeric', 'aria-label': 'Minutos', oninput: previa })), h('span', { class: 'muted' }, 'min'),
+          (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
+        h('div', { class: 'sec' }, 'CSAT — quantidade de avaliações por nota'),
+        h('div', { class: 'notas' }, [5, 4, 3, 2, 1].map(k => campo('n' + k, 'Nota ' + k, { min: '0', step: '1' }))),
+        h('div', { class: 'sec' }, 'FCR e produtividade'),
+        h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' }), campo('atend', 'Atendimentos (quantidade)', { min: '0', step: '1' })),
+        (el.previa = h('div', { class: 'prev' })),
+        h('div', { class: 'row end' },
+          reg ? h('button', { class: 'btn danger', type: 'button', onclick: remover }, 'Excluir lançamento') : null,
+          (el.salvar = h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar e ir para o próximo'))));
+      if (reg) {
+        el.min.value = Math.floor(reg.tmaSeg / 60); el.seg.value = Math.round(reg.tmaSeg % 60);
+        for (const k of [1, 2, 3, 4, 5]) el['n' + k].value = reg.notas[k];
+        el.fcr.value = reg.fcr; el.atend.value = reg.atend;
+      }
+      previa();
+    }
+
+    async function salvar() {
+      const e = lerForm();
+      el.salvar.disabled = true;
+      try {
+        const r = await api('PUT', '/admin/lancamentos', { data: L.data, userId: L.sel, ...e });
+        L.lanc.set(L.sel, r.entrada);
+        const nome = L.atendentes.find(a => a.id === L.sel).nome;
+        const prox = L.atendentes.find(a => !L.lanc.has(a.id));
+        toast(`Salvo: ${nome} — ${nf(r.entrada.total)} pontos.`);
+        if (prox) L.sel = prox.id;
+        desenhaLista(); desenhaForm();
+      } catch (err) { toast(err.message); el.salvar.disabled = false; }
+    }
+    async function remover() {
+      if (!confirm('Excluir o lançamento deste atendente nesta data?')) return;
+      await api('DELETE', `/admin/lancamentos?data=${L.data}&userId=${L.sel}`);
+      L.lanc.delete(L.sel); desenhaLista(); desenhaForm(); toast('Lançamento excluído.');
+    }
+
+    el.data = h('input', { type: 'date', value: L.data, max: '2100-01-01', onchange: async () => { if (!el.data.value) return; L.data = el.data.value; await carregar(); desenhaLista(); desenhaForm(); } });
+    el.resumo = h('span', { class: 'muted' }); el.lista = h('div', { class: 'lista' }); el.form = h('div');
+    await carregar();
+    root.replaceChildren(h('div', { class: 'split' },
+      h('div', {}, h('label', { class: 'f' }, 'Data', el.data), h('div', { style: 'margin:10px 0 6px' }, el.resumo), el.lista), el.form));
+    desenhaLista(); desenhaForm();
+  }
+
+  /* ----- aba 2: metas e regras ----- */
+  async function abaMetas(root) {
+    const { versoes } = await api('GET', '/admin/config');
+    const atual = S.configNaData(versoes, hoje()).config;
+    const campos = {};
+    const frase = h('div', {});
+    const somaEl = h('div', { class: 'aviso' });
+    const vigencia = h('input', { type: 'date', value: hoje() });
+    const trava = h('input', { type: 'number', step: '0.1', min: '0', max: '5', value: atual.travaCsatMin });
+    const teto = h('input', { type: 'number', step: '1', min: '100', max: '200', value: atual.teto });
+    const msg = h('p', { class: 'err' });
+
+    const lerConfig = () => {
+      const c = { indicadores: {}, travaCsatMin: num(trava.value), teto: num(teto.value) };
+      for (const k of S.INDICADORES) {
+        const base = atual.indicadores[k];
+        c.indicadores[k] = { ...base, meta: k === 'tma' ? parseMMSS(campos[k].meta.value) : num(campos[k].meta.value), degrau: k === 'tma' ? num(campos[k].degrau.value) * 60 : num(campos[k].degrau.value), pontos: num(campos[k].pontos.value), peso: num(campos[k].peso.value) };
+      }
+      return c;
+    };
+    function atualiza() {
+      const c = lerConfig();
+      const soma = S.INDICADORES.reduce((s, k) => s + (c.indicadores[k].peso || 0), 0);
+      const ok = Math.abs(soma - 100) < 0.001;
+      somaEl.className = 'aviso ' + (ok ? 'ok' : 'bad');
+      somaEl.textContent = ok ? 'Pesos somam 100%.' : `Os pesos somam ${nf(soma, 1)}%. Ajuste para fechar 100% antes de salvar.`;
+      salvar.disabled = !ok;
+      frase.replaceChildren(...S.INDICADORES.map(k => {
+        const i = c.indicadores[k];
+        const dg = k === 'tma' ? i.degrau / 60 : i.degrau;   // TMA: degrau em minutos na tela
+        const um = dg === 1;
+        const un = k === 'tma' ? (um ? ' minuto' : ' minutos') : k === 'fcr' ? (um ? ' ponto percentual' : ' pontos percentuais') : k === 'csat' ? '' : (um ? ' atendimento' : ' atendimentos');
+        const dir = i.menorMelhor ? 'abaixo' : 'acima';
+        const pts = String(i.pontos).replace('.', ',') + (i.pontos === 1 ? ' ponto' : ' pontos');
+        return h('p', { class: 'muted', style: 'margin:3px 0' }, `${i.nome}: cada ${nf(dg, 2).replace(/,?0+$/, '')}${un} ${dir} da meta vale +${pts} (e o contrário tira o mesmo).`);
+      }));
+    }
+    const input = (k, f, val, attrs) => (campos[k][f] = h('input', { type: attrs && attrs.type || 'number', step: 'any', min: '0', value: val, oninput: atualiza, 'aria-label': `${atual.indicadores[k].nome} ${f}`, ...attrs }));
+    const linhas = S.INDICADORES.map(k => {
+      const i = atual.indicadores[k]; campos[k] = {};
+      return h('tr', {}, h('td', {}, h('b', {}, i.nome), h('div', { class: 'muted' }, k === 'tma' ? 'menor é melhor · meta em mm:ss' : i.unidade)),
+        h('td', {}, input(k, 'meta', k === 'tma' ? fmtMMSS(i.meta) : i.meta, k === 'tma' ? { type: 'text' } : {})),
+        h('td', {}, input(k, 'degrau', k === 'tma' ? Math.round(i.degrau / 60 * 100) / 100 : i.degrau, {}), k === 'tma' ? h('div', { class: 'muted' }, 'em minutos') : ''), h('td', {}, input(k, 'pontos', i.pontos, {})), h('td', {}, input(k, 'peso', i.peso, {})));
+    });
+    trava.addEventListener('input', atualiza); teto.addEventListener('input', atualiza);
+
+    const salvar = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      msg.textContent = '';
+      const c = lerConfig();
+      if (isNaN(c.indicadores.tma.meta)) { msg.textContent = 'TMA: informe a meta no formato mm:ss (ex.: 6:00).'; return; }
+      try { await api('PUT', '/admin/config', { from: vigencia.value, config: c }); toast('Metas salvas. Valem a partir de ' + vigencia.value.split('-').reverse().join('/') + '.'); abaMetas(root); }
+      catch (e) { msg.textContent = e.message; }
+    } }, 'Salvar metas');
+
+    root.replaceChildren(
+      h('div', { class: 'tbl-wrap', style: 'overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Indicador'), h('th', {}, 'Meta'), h('th', {}, 'Degrau'), h('th', {}, 'Pontos por degrau'), h('th', {}, 'Peso (%)'))), h('tbody', {}, linhas))),
+      h('div', { class: 'sec' }, 'Como o time vai ler'), frase, somaEl,
+      h('div', { class: 'sec' }, 'Regras gerais'),
+      h('div', { class: 'grid2' },
+        h('label', { class: 'f' }, 'CSAT mínimo da trava de qualidade', trava), h('label', { class: 'f' }, 'Teto de pontos por indicador', teto),
+        h('label', { class: 'f' }, 'Vale a partir de', vigencia)),
+      h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, TMA e Produtividade valem metade. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
+      msg, h('div', { class: 'row end' }, salvar),
+      versoes.length > 1 ? h('p', { class: 'muted' }, 'Versões de metas desde: ' + versoes.map(v => v.from.split('-').reverse().join('/')).join(' · ')) : '');
+    atualiza();
+  }
+
+  /* ----- aba: bônus manuais ----- */
+  async function abaBonus(root) {
+    const B = { mes: hoje().slice(0, 7), atendentes: [], lista: [] };
+    const f = {};
+    const dataBR = d => d.split('-').reverse().join('/');
+
+    async function carregarLista() { B.lista = (await api('GET', '/admin/bonus?mes=' + B.mes)).bonus; }
+    function desenhaLista() {
+      f.lista.replaceChildren(B.lista.length
+        ? h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Atendente'), h('th', {}, 'Motivo'), h('th', { class: 'dir' }, 'Pontos'), h('th', {}, ''))),
+          h('tbody', {}, B.lista.map(b => h('tr', {}, h('td', {}, dataBR(b.data)), h('td', {}, b.nome), h('td', {}, (b.tipo === 'elogio' ? '💬 ' : '') + b.motivo), h('td', { class: 'good dir' }, '+' + nf(b.pontos)),
+            h('td', {}, h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (!confirm('Excluir este bônus?')) return; await api('DELETE', '/admin/bonus?id=' + encodeURIComponent(b.id)); await carregarLista(); desenhaLista(); toast('Bônus excluído.'); } }, 'Excluir'))))))
+        : h('p', { class: 'muted' }, 'Nenhum bônus neste mês.'));
+    }
+    async function conceder() {
+      f.msg.textContent = '';
+      try {
+        const r = await api('POST', '/admin/bonus', { userId: f.user.value, data: f.data.value, tipo: f.tipo.value, motivo: f.motivo.value, pontos: num(f.pontos.value) });
+        toast('Bônus de +' + nf(r.bonus.pontos) + ' pts concedido.');
+        f.motivo.value = '';
+        if (r.bonus.data.startsWith(B.mes)) { await carregarLista(); desenhaLista(); }
+      } catch (e) { f.msg.textContent = e.message; }
+    }
+
+    B.atendentes = (await api('GET', '/admin/atendentes')).atendentes.filter(a => a.ativo);
+    f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.nome)));
+    f.data = h('input', { type: 'date', value: hoje() });
+    f.tipo = h('select', { onchange: () => { f.pontos.value = f.tipo.value === 'elogio' ? 10 : 5; } }, h('option', { value: 'elogio' }, '💬 Elogio de cliente'), h('option', { value: 'outro' }, 'Outro bônus'));
+    f.motivo = h('input', { type: 'text', maxlength: '120', placeholder: 'Opcional (ex.: elogio no atendimento de 08/12)' });
+    f.pontos = h('input', { type: 'number', min: '0.1', max: '100', step: 'any', value: '10' });
+    f.msg = h('p', { class: 'err', role: 'alert' });
+    f.mes = h('input', { type: 'month', value: B.mes, onchange: async () => { if (!f.mes.value) return; B.mes = f.mes.value; await carregarLista(); desenhaLista(); } });
+    f.lista = h('div', { style: 'overflow-x:auto' });
+    await carregarLista();
+
+    root.replaceChildren(
+      !B.atendentes.length ? h('p', { class: 'muted' }, 'Cadastre atendentes primeiro (aba “Atendentes”).') : h('div', {},
+        h('p', { class: 'muted', style: 'margin-bottom:10px' }, 'Bônus é reconhecimento: só soma pontos. Entra nos pontos do mês, no nível e no ranking. O elogio de cliente também libera a conquista 💬.'),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Atendente', f.user), h('label', { class: 'f' }, 'Data', f.data), h('label', { class: 'f' }, 'Tipo', f.tipo), h('label', { class: 'f' }, 'Pontos', f.pontos)),
+        h('label', { class: 'f', style: 'margin-top:12px' }, 'Motivo', f.motivo), f.msg,
+        h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'button', onclick: conceder }, 'Conceder bônus'))),
+      h('div', { class: 'sec' }, 'Bônus concedidos'), h('label', { class: 'f', style: 'max-width:200px;margin-bottom:8px' }, 'Mês', f.mes), f.lista);
+    desenhaLista();
+  }
+
+  /* ----- aba 3: atendentes ----- */
+  const EMOJIS = ['🦊', '🐼', '🦁', '🐯', '🐸', '🐙', '🦉', '🐬', '🦄', '🐧', '🐢', '🦋', '🚀', '⭐', '🔥', '🎯'];
+  const CORES = ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'];
+
+  async function abaAtendentes(root) {
+    const A = { lista: [], sel: null, emoji: '', cor: CORES[0] };
+    const f = {};
+
+    async function carregar() { A.lista = (await api('GET', '/admin/atendentes')).atendentes; }
+    function desenhaLista() {
+      f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { A.sel = null; desenhaForm(); desenhaLista(); } }, '+ Novo atendente'),
+        ...A.lista.map(a => h('button', { type: 'button', 'aria-current': String(a.id === A.sel), onclick: () => { A.sel = a.id; desenhaForm(); desenhaLista(); } },
+          avatar(a, 30), h('span', { class: 'nm' }, a.nome), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'))));
+    }
+    function desenhaAvatar() {
+      f.prev.replaceChildren(avatar({ nome: f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
+      f.emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!A.emoji), title: 'Iniciais', onclick: () => { A.emoji = ''; desenhaAvatar(); } }, 'Aa'),
+        ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(A.emoji === e), onclick: () => { A.emoji = e; desenhaAvatar(); } }, e)));
+      f.cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(A.cor === c), onclick: () => { A.cor = c; desenhaAvatar(); } })));
+    }
+    function desenhaForm() {
+      const u = A.lista.find(a => a.id === A.sel);
+      A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
+      f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
+      f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
+      f.senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: u ? 'deixe em branco para manter' : 'mínimo 6 caracteres' });
+      f.ativo = h('input', { type: 'checkbox', ...(u ? (u.ativo ? { checked: true } : {}) : { checked: true }) });
+      f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
+      f.form.replaceChildren(
+        h('h3', { style: 'margin-bottom:12px' }, u ? 'Editar atendente' : 'Novo atendente'),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome (aparece no ranking)', f.nome), h('label', { class: 'f' }, 'Usuário (login)', f.usuario), h('label', { class: 'f' }, u ? 'Nova senha' : 'Senha', f.senha)),
+        h('div', { class: 'sec' }, 'Avatar'),
+        h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
+        u ? h('label', { class: 'row', style: 'margin-top:14px' }, f.ativo, 'Ativo (desmarque para quem saiu do time; o histórico é mantido)') : '',
+        f.msg, h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'button', onclick: salvar }, u ? 'Salvar alterações' : 'Cadastrar atendente')));
+      desenhaAvatar();
+    }
+    async function salvar() {
+      f.msg.textContent = '';
+      const dados = { nome: f.nome.value, usuario: f.usuario.value, senha: f.senha.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
+      try {
+        const r = A.sel ? await api('PUT', '/admin/atendentes/' + A.sel, dados) : await api('POST', '/admin/atendentes', dados);
+        toast(A.sel ? 'Atendente atualizado.' : 'Atendente cadastrado.');
+        await carregar(); A.sel = r.user.id; desenhaLista(); desenhaForm();
+      } catch (e) { f.msg.textContent = e.message; }
+    }
+
+    f.lista = h('div', { class: 'lista' }); f.form = h('div');
+    await carregar();
+    root.replaceChildren(h('div', { class: 'split' }, f.lista, f.form));
+    desenhaLista(); desenhaForm();
+  }
+
+  /* ---------- início ---------- */
+  api('GET', '/me').then(r => (r.user ? telaInicial(r.user) : telaLogin())).catch(() => telaLogin());
+})();
