@@ -78,11 +78,10 @@
 
   /* ---------- peças do painel ---------- */
   function podio(top) {
-    const ordem = [top[1], top[0], top[2]];   // 2º, 1º, 3º
+    const ordem = [top[1], top[0], top[2]].filter(Boolean);   // 2º, 1º, 3º (com menos de 3 pessoas o pódio encolhe e fica centralizado)
     const medalha = { 1: '🥇', 2: '🥈', 3: '🥉' };
     const atraso = { 1: 0.9, 2: 0.4, 3: 0 };   // o 3º sobe primeiro; o 1º entra por último, com suspense
-    return h('div', { class: 'podio' }, ordem.map(p => {
-      if (!p) return h('div', { class: 'pdl vazio' });
+    return h('div', { class: 'podio n' + ordem.length }, ordem.map(p => {
       const lugar = Math.min(p.pos, 3), d = atraso[lugar];
       const anel = h('span', { class: 'ring' + (lugar === 1 ? ' ouro' : ''), style: `--c:${p.nivel.cor}` }, avatar(p, lugar === 1 ? 92 : 72));
       return h('div', { class: 'pdl p' + lugar, style: `--d:${d}s` },
@@ -146,7 +145,7 @@
     const box = $.querySelector('.esteira');
     if (!box || reduz) return;
     const janela = box.querySelector('.esteira-janela'), trilho = box.querySelector('.esteira-trilho'), primeiro = trilho.firstElementChild;
-    const VEL = 95, PAUSA = 2500;   // px por segundo; espera entre uma volta e outra
+    const VEL = Math.max(95, janela.offsetWidth / 9), PAUSA = 2500;   // px por segundo (atravessa a janela em ~9 s); espera entre uma volta e outra
     let x = 0, ultimo = 0, espera = 0, disparou = false;
     const reinicia = () => { x = janela.offsetWidth; disparou = false; primeiro.classList.remove('explode'); };
     reinicia(); trilho.style.transform = 'translateX(' + x + 'px)';
