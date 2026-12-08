@@ -121,8 +121,8 @@
           h('div', {}, h('div', {}, user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
         h('div', { class: 'row' }, mesInput,
           h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
-          h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/ranking.html')) }, '📊 Ver ranking'),
-          h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.reload(); } }, 'Sair'))));
+          h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),
+          h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.assign('/'); } }, 'Sair'))));
 
       const nivelCard = h('div', { class: 'card' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, 'Nível da temporada'), h('span', { class: 'muted' }, N.proximo ? `${nf(N.faltam)} pts para ${N.proximo.nome}` : 'Nível máximo!')),

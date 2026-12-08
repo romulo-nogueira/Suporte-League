@@ -4,7 +4,7 @@ Acompanhamento diário e ranking (gamificação) para o time de atendimento.
 
 - **Admin:** modal com lançamento de resultados, metas e regras, bônus manuais e cadastro de atendentes.
 - **Atendente:** área individual (pontos, indicadores, evolução, notas do CSAT, nível, posição).
-- **Painel de ranking:** `/ranking.html` (TV ou link), só nome e pontos.
+- **Painel de ranking:** é a página inicial (`/`), aberta a quem tiver o link, só nome e pontos; em monitor largo (a partir de 1600 px) ele se amplia e usa duas colunas. O botão **Minha área** (no alto) leva ao login (`/area`): o sistema reconhece administrador (Painel de controle) e atendente (área individual).
 
 ## Gamificação
 

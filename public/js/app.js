@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = Scoring;
-  const $app = document.getElementById('app');   // ausente no painel de ranking (ranking.html), onde só o botão de administração é montado
+  const $app = document.getElementById('app');   // ausente no painel de ranking (index.html), onde só o botão de administração é montado
 
   /* ---------- utilitários ---------- */
   function h(tag, attrs, ...kids) {
@@ -58,14 +58,15 @@
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', {}, '🏆 Suporte League'), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
-    h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn)));
+    h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn,
+    h('p', { style: 'text-align:center;margin-top:14px' }, h('a', { href: '/', class: 'muted' }, '← Voltar ao ranking')))));
     usuario.focus();
   }
 
   /* ---------- inicial ---------- */
   function telaInicial(user) {
     // administrador abre direto no painel de ranking; a administração é um botão lá
-    if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/ranking.html')); return; }
+    if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/')); return; }
     const home = h('div', { class: 'home' });
     $app.replaceChildren(home);
     window.renderAtendente(home, user);
@@ -419,14 +420,15 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
   /* ---------- início ---------- */
   /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
   function botoesNoPainel(user) {
-    const admin = user.papel === 'admin';
+    const minhaArea = h('button', { class: 'btn primary', onclick: () => location.assign('/area') }, '👤 Minha área');
+    const sair = h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + (user && user.nome) + ')');
+    // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },
-      admin ? h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle')
-            : h('button', { class: 'btn primary', onclick: () => location.assign('/') }, '🏠 Minha área'),
-      h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + user.nome + ')')));
+      user && user.papel === 'admin' ? h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle') : minhaArea,
+      user ? sair : ''));
   }
   api('GET', '/me').then(r => {
     if ($app) return r.user ? telaInicial(r.user) : telaLogin();
-    if (r.user) botoesNoPainel(r.user);
-  }).catch(() => { if ($app) telaLogin(); });
+    botoesNoPainel(r.user);
+  }).catch(() => { if ($app) telaLogin(); else botoesNoPainel(null); });
 })();

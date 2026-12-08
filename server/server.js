@@ -103,7 +103,7 @@ async function api(req, res, url) {
   /* quem está logado (atendente ou administrador) abre o painel de ranking pelo botão, sem precisar saber o token */
   if (rota === 'GET /api/ranking-link') {
     if (!await usuarioLogado(req)) throw erro(401, 'Sessão expirada. Entre novamente.');
-    return json(res, 200, { caminho: '/ranking.html' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
+    return json(res, 200, { caminho: '/' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
   }
 
   /* ----- painel público de ranking (TV / link): só pontos. RANKING_TOKEN opcional exige ?t=... ----- */
@@ -125,7 +125,7 @@ async function api(req, res, url) {
     await exigeAdmin(req);
     const p = url.pathname.slice('/api/admin/'.length);
 
-    if (rota === 'GET /api/admin/ranking-link') return json(res, 200, { caminho: '/ranking.html' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
+    if (rota === 'GET /api/admin/ranking-link') return json(res, 200, { caminho: '/' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
     if (rota === 'GET /api/admin/atendentes') return json(res, 200, { atendentes: await store.listarAtendentes() });
     if (rota === 'POST /api/admin/atendentes') {
       const r = await store.criarUsuario(await corpo(req));
@@ -193,7 +193,9 @@ async function api(req, res, url) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 function estatico(req, res, url) {
   let p = decodeURIComponent(url.pathname);
-  if (p === '/') p = '/index.html';
+  if (p === '/ranking.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); }   // endereço antigo do ranking
+  if (p === '/') p = '/index.html';           // o ranking é a página inicial, aberta a todos
+  else if (p === '/area') p = '/area.html';   // login e área individual
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep) || !MIME[path.extname(file)]) throw erro(404, 'Não encontrado.');
   let buf;
