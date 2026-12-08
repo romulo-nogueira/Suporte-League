@@ -112,6 +112,11 @@ async function api(req, res, url) {
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
     }
+    if (req.method === 'DELETE' && p.startsWith('atendentes/')) {
+      const r = await store.excluirAtendente(p.split('/')[1]);
+      if (r.erro) throw erro(404, r.erro);
+      return json(res, 200, r);
+    }
     if (req.method === 'PUT' && p.startsWith('atendentes/')) {
       const r = await store.atualizarAtendente(p.split('/')[1], await corpo(req));
       if (r.erro) throw erro(400, r.erro);

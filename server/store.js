@@ -79,6 +79,15 @@ class Store {
     const e = await this._gravarUser(u);
     return e ? { erro: e } : { user: this.publico(u) };
   }
+  /** Exclusão definitiva de um atendente, com os lançamentos e bônus dele. Nunca apaga administrador. */
+  async excluirAtendente(id) {
+    const u = await this.userById(id);
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    for (const e of await this.d.listEntries({ userId: u.id })) await this.d.deleteEntry(e.data, u.id);
+    for (const b of await this.d.listBonus({ userId: u.id })) await this.d.deleteBonus(b.id);
+    await this.d.deleteUser(u.id);
+    return { ok: true };
+  }
   async atualizarAtendente(id, d) {
     const u = await this.userById(id);
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
