@@ -145,7 +145,7 @@
     const box = $.querySelector('.esteira');
     if (!box || reduz) return;
     const janela = box.querySelector('.esteira-janela'), trilho = box.querySelector('.esteira-trilho'), primeiro = trilho.firstElementChild;
-    const VEL = Math.max(95, janela.offsetWidth / 9), PAUSA = 2500;   // px por segundo (atravessa a janela em ~9 s); espera entre uma volta e outra
+    const VEL = Math.max(60, janela.offsetWidth / 14), PAUSA = 2500;   // px por segundo (atravessa a janela em ~14 s); espera entre uma volta e outra
     let x = 0, ultimo = 0, espera = 0, disparou = false;
     const reinicia = () => { x = janela.offsetWidth; disparou = false; primeiro.classList.remove('explode'); };
     reinicia(); trilho.style.transform = 'translateX(' + x + 'px)';
