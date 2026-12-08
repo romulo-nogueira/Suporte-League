@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = Scoring;
-  const $app = document.getElementById('app');   // ausente no painel de ranking (ranking.html), onde só o botão de administração é montado
+  const $app = document.getElementById('app');   // ausente no painel de ranking (index.html), onde só o botão de administração é montado
 
   /* ---------- utilitários ---------- */
   function h(tag, attrs, ...kids) {
@@ -43,7 +43,7 @@
     return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
   }
 
-  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast };
+  window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast, abrirPerfil };
 
   /* ---------- login ---------- */
   function telaLogin() {
@@ -58,14 +58,15 @@
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', {}, '🏆 Suporte League'), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
-    h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn)));
+    h('label', { class: 'f' }, 'Usuário', usuario), h('label', { class: 'f' }, 'Senha', senha), msg, btn,
+    h('p', { style: 'text-align:center;margin-top:14px' }, h('a', { href: '/', class: 'muted' }, '← Voltar ao ranking')))));
     usuario.focus();
   }
 
   /* ---------- inicial ---------- */
   function telaInicial(user) {
     // administrador abre direto no painel de ranking; a administração é um botão lá
-    if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/ranking.html')); return; }
+    if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/')); return; }
     const home = h('div', { class: 'home' });
     $app.replaceChildren(home);
     window.renderAtendente(home, user);
@@ -74,7 +75,7 @@
   /* ---------- modal de administração ---------- */
   function abrirAdmin() {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['atend', 'Atendentes']];
+    const abas = [['lanc', 'Lançamento de resultados'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -84,7 +85,7 @@
         h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     const render = {
-      lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, atend: abaAtendentes
+      lanc: abaLancamento, metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
@@ -93,6 +94,51 @@
     }
     document.body.append(ov);
     ir('lanc');
+  }
+
+  /* ---------- modal "Meu perfil": o próprio usuário troca avatar e senha ---------- */
+  function abrirPerfil(user, aoSalvar) {
+    const prevFocus = document.activeElement;
+    const P = { emoji: (user.avatar || {}).emoji || '', cor: (user.avatar || {}).cor || CORES[0] };
+    const prev = h('div'), emojis = h('div', { class: 'emojis' }), cores = h('div', { class: 'cores' }), msg = h('p', { class: 'err', role: 'alert' });
+    const atual = h('input', { type: 'password', autocomplete: 'current-password' });
+    const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'mínimo 6 caracteres' });
+    const repete = h('input', { type: 'password', autocomplete: 'new-password' });
+    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
+    const onKey = e => { if (e.key === 'Escape') fechar(); };
+    function desenha() {
+      prev.replaceChildren(avatar({ nome: user.nome, avatar: P }, 56));
+      emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.emoji), title: 'Iniciais', onclick: () => { P.emoji = ''; desenha(); } }, 'Aa'),
+        ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(P.emoji === e), onclick: () => { P.emoji = e; desenha(); } }, e)));
+      cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(P.cor === c), onclick: () => { P.cor = c; desenha(); } })));
+    }
+    async function salvar() {
+      msg.textContent = '';
+      const dados = { avatar: { emoji: P.emoji, cor: P.cor } };
+      if (atual.value || nova.value || repete.value) {
+        if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
+        if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
+        dados.senhaAtual = atual.value; dados.novaSenha = nova.value;
+      }
+      try {
+        const r = await api('PUT', '/meu-perfil', dados);
+        Object.assign(user, r.user);
+        toast(dados.novaSenha ? 'Perfil e senha atualizados.' : 'Perfil atualizado.');
+        fechar(); if (aoSalvar) aoSalvar();
+      } catch (e) { msg.textContent = e.message; }
+    }
+    const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
+        h('div', { class: 'm-body' },
+          h('div', { class: 'sec', style: 'margin-top:0' }, 'Avatar'),
+          h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
+          h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
+          h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
+          msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')))));
+    document.addEventListener('keydown', onKey);
+    document.body.append(ov);
+    desenha();
   }
 
   /* ----- aba 1: lançamento ----- */
@@ -371,15 +417,83 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     desenhaLista(); desenhaForm();
   }
 
+  /* ----- aba 5: missões extras ----- */
+  async function abaMissoes(root) {
+    const M = { lista: [], sel: null };
+    const f = {};
+    const ROT = { andamento: 'em andamento', cumprida: 'cumprida', nao_cumprida: 'não cumprida' };
+    const br = d => d.split('-').reverse().join('/').slice(0, 5);
+
+    async function carregar() { M.lista = (await api('GET', '/admin/missoes')).missoes; }
+    function desenhaLista() {
+      f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { M.sel = null; desenhaForm(); desenhaLista(); } }, '+ Nova missão'),
+        ...M.lista.map(m => h('button', { type: 'button', 'aria-current': String(m.id === M.sel), onclick: () => { M.sel = m.id; desenhaForm(); desenhaLista(); } },
+          h('span', { class: 'nm' }, m.titulo), h('span', { class: 'tag' + (m.status === 'cumprida' ? ' ok' : m.status === 'nao_cumprida' ? ' off' : '') }, ROT[m.status]))));
+    }
+    function desenhaForm() {
+      const m = M.lista.find(x => x.id === M.sel);
+      f.titulo = h('input', { type: 'text', maxlength: '60', value: m ? m.titulo : '', placeholder: 'Ex.: Zerar a fila de pendências' });
+      f.desc = h('textarea', { maxlength: '240', rows: '3', placeholder: 'O que o time precisa fazer (aparece no ranking e na área do atendente)' }); f.desc.value = m ? m.descricao : '';
+      f.bonus = h('input', { type: 'number', min: '0.1', max: '100', step: '0.1', value: m ? m.bonus : '10' });
+      f.inicio = h('input', { type: 'date', value: m ? m.inicio : hoje() });
+      f.fim = h('input', { type: 'date', value: m ? m.fim : hoje() });
+      f.msg = h('p', { class: 'err', role: 'alert' });
+      const nota = m && m.status === 'cumprida' ? h('p', { class: 'muted' }, 'Bônus já pago a todos os atendentes ativos. Para mudar o valor, reabra a missão antes.') : '';
+      f.form.replaceChildren(
+        h('h3', { style: 'margin-bottom:12px' }, m ? 'Editar missão' : 'Nova missão'),
+        h('label', { class: 'f' }, 'Título', f.titulo), h('label', { class: 'f', style: 'margin-top:10px' }, 'Descrição', f.desc),
+        h('div', { class: 'grid2', style: 'margin-top:10px' }, h('label', { class: 'f' }, 'Bônus para cada atendente (pontos)', f.bonus), h('label', { class: 'f' }, 'Início', f.inicio), h('label', { class: 'f' }, 'Fim', f.fim)),
+        nota, f.msg,
+        h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-top:10px' },
+          m ? h('button', { class: 'link-excluir', type: 'button', onclick: excluir }, 'Excluir missão') : h('span'),
+          h('div', { class: 'row' },
+            m && m.status !== 'cumprida' ? h('button', { class: 'btn', type: 'button', onclick: () => status('cumprida') }, '✅ Marcar como cumprida (paga o bônus)') : '',
+            m && m.status === 'cumprida' ? h('button', { class: 'btn', type: 'button', onclick: () => status('andamento') }, 'Reabrir (desfaz o bônus)') : '',
+            m && m.status === 'andamento' ? h('button', { class: 'btn', type: 'button', onclick: () => status('nao_cumprida') }, 'Não cumprida') : '',
+            m && m.status === 'nao_cumprida' ? h('button', { class: 'btn', type: 'button', onclick: () => status('andamento') }, 'Reabrir') : '',
+            h('button', { class: 'btn primary', type: 'button', onclick: salvar }, m ? 'Salvar' : 'Criar missão'))),
+        m ? h('p', { class: 'muted', style: 'margin-top:8px' }, `Período ${br(m.inicio)} a ${br(m.fim)} · aparece no ranking enquanto estiver em andamento (e por 7 dias depois de cumprida).`) : '');
+    }
+    async function salvar() {
+      f.msg.textContent = '';
+      const dados = { titulo: f.titulo.value, descricao: f.desc.value, bonus: f.bonus.value, inicio: f.inicio.value, fim: f.fim.value };
+      try {
+        const r = M.sel ? await api('PUT', '/admin/missoes/' + M.sel, dados) : await api('POST', '/admin/missoes', dados);
+        toast(M.sel ? 'Missão atualizada.' : 'Missão criada.');
+        await carregar(); M.sel = r.missao.id; desenhaLista(); desenhaForm();
+      } catch (e) { f.msg.textContent = e.message; }
+    }
+    async function status(novo) {
+      const m = M.lista.find(x => x.id === M.sel);
+      if (novo === 'cumprida' && !confirm(`Marcar "${m.titulo}" como cumprida?\n\nTodos os atendentes ativos recebem +${m.bonus} pontos agora. Dá para desfazer reabrindo a missão.`)) return;
+      try { await api('POST', '/admin/missoes/' + M.sel + '/status', { status: novo }); toast(novo === 'cumprida' ? 'Missão cumprida: bônus pago ao time.' : 'Situação atualizada.'); await carregar(); desenhaLista(); desenhaForm(); }
+      catch (e) { f.msg.textContent = e.message; }
+    }
+    async function excluir() {
+      const m = M.lista.find(x => x.id === M.sel);
+      if (!m || !confirm(`Excluir a missão "${m.titulo}"?` + (m.status === 'cumprida' ? '\n\nO bônus já pago aos atendentes também será desfeito.' : ''))) return;
+      try { await api('DELETE', '/admin/missoes/' + M.sel); toast('Missão excluída.'); M.sel = null; await carregar(); desenhaLista(); desenhaForm(); }
+      catch (e) { f.msg.textContent = e.message; }
+    }
+
+    f.lista = h('div', { class: 'lista' }); f.form = h('div');
+    await carregar();
+    root.replaceChildren(h('p', { class: 'muted', style: 'margin-bottom:10px' }, 'Missões extras aparecem no card “Missão do time”, junto com a missão automática de CSAT. Ao marcar como cumprida, cada atendente ativo ganha o bônus.'), h('div', { class: 'split' }, f.lista, f.form));
+    desenhaLista(); desenhaForm();
+  }
+
   /* ---------- início ---------- */
   /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
   function botoesNoPainel(user) {
+    const minhaArea = h('button', { class: 'btn primary', onclick: () => location.assign('/area') }, '👤 Minha área');
+    const sair = h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + (user && user.nome) + ')');
+    // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },
-      h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle'),
-      h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair (' + user.nome + ')')));
+      user && user.papel === 'admin' ? h('button', { class: 'btn primary', onclick: abrirAdmin }, '⚙️ Painel de controle') : minhaArea,
+      user ? sair : ''));
   }
   api('GET', '/me').then(r => {
     if ($app) return r.user ? telaInicial(r.user) : telaLogin();
-    if (r.user && r.user.papel === 'admin') botoesNoPainel(r.user);
-  }).catch(() => { if ($app) telaLogin(); });
+    botoesNoPainel(r.user);
+  }).catch(() => { if ($app) telaLogin(); else botoesNoPainel(null); });
 })();

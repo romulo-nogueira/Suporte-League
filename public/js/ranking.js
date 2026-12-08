@@ -95,17 +95,38 @@
     }));
   }
 
+  /* Uma missão = um "tile": ícone, título, descrição, selo com o bônus e etiquetas de prazo/situação. */
+  const tile = (cls, ico, tit, desc, bonus, meta, barra) => h('div', { class: 'ms ' + cls },
+    h('div', { class: 'ms-ico' }, ico), h('div', { class: 'ms-tit' }, tit), h('div', { class: 'ms-bonus' }, '+' + bonus, h('small', {}, 'pts')),
+    desc ? h('div', { class: 'ms-desc' }, desc) : '', barra || '',
+    h('div', { class: 'ms-meta' }, ...meta));
+  const chip = (txt, tipo) => h('span', { class: 'ms-chip' + (tipo ? ' ' + tipo : '') }, txt);
+
+  function tileExtra(x) {
+    const hj = new Date().toLocaleDateString('sv-SE'), dias = d => Math.round((Date.parse(d) - Date.parse(hj)) / 864e5);
+    const total = Math.max(1, dias(x.fim) - dias(x.inicio) + 1), passou = Math.min(total, Math.max(0, 1 - dias(x.inicio))), faltam = dias(x.fim);
+    const periodo = dataBR(x.inicio).slice(0, 5) + ' a ' + dataBR(x.fim).slice(0, 5);
+    const aberta = x.status !== 'cumprida' && !x.futura && !x.encerrada;
+    const meta = x.status === 'cumprida' ? [chip('✅ Cumprida · +' + x.bonus + ' pts para todos', 'ok'), chip('📅 ' + periodo)]
+      : x.futura ? [chip('📅 Começa em ' + dataBR(x.inicio).slice(0, 5)), chip('até ' + dataBR(x.fim).slice(0, 5))]
+      : x.encerrada ? [chip('⏳ Prazo encerrado · aguardando resultado', 'alerta'), chip('📅 ' + periodo)]
+      : [chip('📅 ' + periodo), chip(faltam <= 0 ? '⏰ Último dia!' : faltam === 1 ? '⏰ Falta 1 dia' : '⏳ Faltam ' + faltam + ' dias', faltam <= 2 ? 'alerta' : '')];
+    return tile((x.status === 'cumprida' ? 'cumprida' : ''), x.status === 'cumprida' ? '🏆' : '🎯', x.titulo, x.descricao, nfp(x.bonus), meta,
+      aberta ? h('div', { class: 'ms-barra', title: 'Tempo da missão' }, h('span', { style: 'width:' + (passou / total * 100) + '%' })) : '');
+  }
+  const nfp = n => String(Math.round(n * 10) / 10).replace('.', ',');
+
   function missaoCard(m) {
     const a = m.atual, pct = a.participantes ? a.bateram / a.participantes * 100 : 0, festa = a.participantes > 0 && a.bateram === a.participantes;
     const periodo = dataBR(a.inicio).slice(0, 5) + ' a ' + dataBR(a.fim).slice(0, 5);
     const ant = m.anterior ? (m.anterior.status === 'cumprida' ? '🎉 Semana passada: missão cumprida! +' + m.anterior.bonus + ' pts para todos' : 'Semana passada: missão não cumprida') : '';
+    const auto = tile('auto' + (festa ? ' festa-ok' : ''), festa ? '🎉' : '📊', 'Meta de CSAT da semana', 'Todo o time no alvo de CSAT = +' + a.bonus + ' pts para cada um',
+      a.bonus, [chip('📅 Semana ' + periodo), festa ? chip('🎉 Time inteiro no alvo!', 'ok') : chip(a.participantes ? a.bateram + ' de ' + a.participantes + ' no alvo' : 'Aguardando lançamentos')],
+      a.participantes ? h('div', { class: 'ms-barra' }, h('span', { style: 'width:' + pct + '%' })) : '');
     return h('div', { class: 'card entra' + (festa ? ' festa' : ''), style: '--e:1.9s' },
-      h('h2', {}, '🤝 Missão do time'),
-      festa ? h('div', { class: 'selo' }, '🎉 Time inteiro no alvo!') : '',
-      h('p', { class: 'muted' }, 'Semana ' + periodo + ' · todo o time no alvo de CSAT = +' + a.bonus + ' pts para cada um'),
-      h('div', { class: 'prog' + (festa ? ' cheia' : '') }, h('span', { style: 'width:' + pct + '%;background:var(--good)' })),
-      h('b', {}, a.participantes ? a.bateram + ' de ' + a.participantes + ' atendentes no alvo' : 'Aguardando os primeiros lançamentos da semana'),
-      ant ? h('p', { class: 'muted', style: 'margin-top:6px' }, ant) : '');
+      h('h2', {}, (m.extras && m.extras.length ? '🤝 Missões do time' : '🤝 Missão do time')),
+      h('div', { class: 'ms-lista' }, auto, ...(m.extras || []).map(tileExtra)),
+      ant ? h('p', { class: 'ms-rodape' }, ant) : '');
   }
 
   function desenha(d) {

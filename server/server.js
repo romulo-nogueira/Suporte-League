@@ -86,6 +86,26 @@ async function api(req, res, url) {
     return json(res, 200, { user: u ? store.publico(u) : null });
   }
 
+  /* perfil próprio: avatar e senha (a senha atual é exigida; erros repetidos entram no limite de tentativas) */
+  if (rota === 'PUT /api/meu-perfil') {
+    const u = await usuarioLogado(req);
+    if (!u) throw erro(401, 'Sessão expirada. Entre novamente.');
+    const f = falhas.get(ip);
+    if (f && f.ate > Date.now() && f.n >= 10) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
+    const r = await store.atualizarPerfil(u.id, await corpo(req));
+    if (r.erro) {
+      if (r.senha) falhas.set(ip, { n: (f && f.ate > Date.now() ? f.n : 0) + 1, ate: Date.now() + 600e3 });
+      throw erro(400, r.erro);
+    }
+    return json(res, 200, r);
+  }
+
+  /* quem está logado (atendente ou administrador) abre o painel de ranking pelo botão, sem precisar saber o token */
+  if (rota === 'GET /api/ranking-link') {
+    if (!await usuarioLogado(req)) throw erro(401, 'Sessão expirada. Entre novamente.');
+    return json(res, 200, { caminho: '/' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
+  }
+
   /* ----- painel público de ranking (TV / link): só pontos. RANKING_TOKEN opcional exige ?t=... ----- */
   if (rota === 'GET /api/ranking') {
     if (RANKING_TOKEN && url.searchParams.get('t') !== RANKING_TOKEN) throw erro(401, 'Link do ranking inválido.');
@@ -105,12 +125,27 @@ async function api(req, res, url) {
     await exigeAdmin(req);
     const p = url.pathname.slice('/api/admin/'.length);
 
-    if (rota === 'GET /api/admin/ranking-link') return json(res, 200, { caminho: '/ranking.html' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
+    if (rota === 'GET /api/admin/ranking-link') return json(res, 200, { caminho: '/' + (RANKING_TOKEN ? '?t=' + encodeURIComponent(RANKING_TOKEN) : '') });
     if (rota === 'GET /api/admin/atendentes') return json(res, 200, { atendentes: await store.listarAtendentes() });
     if (rota === 'POST /api/admin/atendentes') {
       const r = await store.criarUsuario(await corpo(req));
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
+    }
+    /* missões extras */
+    if (rota === 'GET /api/admin/missoes') return json(res, 200, { missoes: await store.listarMissoes() });
+    if (rota === 'POST /api/admin/missoes') {
+      const r = await store.salvarMissao(null, await corpo(req));
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
+    if (p.startsWith('missoes/')) {
+      const [, id, acao] = p.split('/');
+      let r;
+      if (req.method === 'PUT' && !acao) r = await store.salvarMissao(id, await corpo(req));
+      else if (req.method === 'POST' && acao === 'status') r = await store.definirStatusMissao(id, String((await corpo(req)).status || ''));
+      else if (req.method === 'DELETE' && !acao) r = await store.excluirMissao(id);
+      if (r) { if (r.erro) throw erro(r.erro === 'Missão não encontrada.' ? 404 : 400, r.erro); return json(res, 200, r); }
     }
     if (req.method === 'DELETE' && p.startsWith('atendentes/')) {
       const r = await store.excluirAtendente(p.split('/')[1]);
@@ -173,7 +208,9 @@ async function api(req, res, url) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 function estatico(req, res, url) {
   let p = decodeURIComponent(url.pathname);
-  if (p === '/') p = '/index.html';
+  if (p === '/ranking.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); }   // endereço antigo do ranking
+  if (p === '/') p = '/index.html';           // o ranking é a página inicial, aberta a todos
+  else if (p === '/area') p = '/area.html';   // login e área individual
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep) || !MIME[path.extname(file)]) throw erro(404, 'Não encontrado.');
   let buf;

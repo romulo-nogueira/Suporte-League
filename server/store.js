@@ -98,6 +98,22 @@ class Store {
     return e ? { erro: e } : { user: this.publico(novo) };
   }
 
+  /** O próprio usuário muda o avatar e/ou a senha (nome e login continuam com o administrador).
+   *  Trocar a senha exige a senha atual. */
+  async atualizarPerfil(id, d) {
+    const u = await this.userById(id);
+    if (!u) return { erro: 'Usuário não encontrado.' };
+    const novo = { ...u };
+    if (d.avatar) novo.avatar = this._avatar(d.avatar);
+    if (d.novaSenha) {
+      if (!confereSenha(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
+      if (String(d.novaSenha).length < 6) return { erro: 'A nova senha precisa ter pelo menos 6 caracteres.' };
+      Object.assign(novo, hashSenha(String(d.novaSenha)));
+    }
+    const e = await this._gravarUser(novo);
+    return e ? { erro: e } : { user: this.publico(novo) };
+  }
+
   /* ----- metas / regras (com data de início de vigência) ----- */
   listarConfigs() { return this.d.listConfigs(); }
   async configNaData(data) { return Scoring.configNaData(await this.d.listConfigs(), data).config; }
@@ -155,6 +171,51 @@ class Store {
     return { bonus: b };
   }
   excluirBonus(id) { return this.d.deleteBonus(String(id)); }
+
+  /* ----- missões extras (criadas pelo administrador) -----
+   * Ao marcar "cumprida", cada atendente ativo recebe um bônus com o valor da missão (entra nos pontos do mês, no nível e
+   * no ranking). Reabrir ou excluir a missão desfaz esses bônus. */
+  async listarMissoes() { return (await this.d.listMissoes()).sort((a, b) => b.inicio.localeCompare(a.inicio) || b.criadoEm.localeCompare(a.criadoEm)); }
+  async salvarMissao(id, d) {
+    const atual = id ? (await this.d.listMissoes()).find(m => m.id === id) : null;
+    if (id && !atual) return { erro: 'Missão não encontrada.' };
+    const titulo = String(d.titulo || '').trim().slice(0, 60), descricao = String(d.descricao || '').trim().slice(0, 240);
+    const bonus = Math.round(Number(d.bonus) * 10) / 10, inicio = String(d.inicio || ''), fim = String(d.fim || '');
+    if (!titulo) return { erro: 'Informe o título da missão.' };
+    if (!(bonus > 0 && bonus <= 100)) return { erro: 'O bônus deve ficar entre 0,1 e 100 pontos.' };
+    if (!DATA_RE.test(inicio) || !DATA_RE.test(fim)) return { erro: 'Informe as datas de início e fim.' };
+    if (fim < inicio) return { erro: 'A data final não pode ser antes da inicial.' };
+    if (atual && atual.status === 'cumprida' && bonus !== atual.bonus) return { erro: 'Esta missão já pagou o bônus: reabra a missão para mudar o valor.' };
+    const m = atual ? { ...atual, titulo, descricao, bonus, inicio, fim }
+      : { id: crypto.randomUUID(), titulo, descricao, bonus, inicio, fim, status: 'andamento', bonusIds: [], criadoEm: new Date().toISOString() };
+    await this.d.saveMissao(m);
+    return { missao: m };
+  }
+  /** status: 'andamento' | 'cumprida' | 'nao_cumprida'. Só "cumprida" paga bônus (para todos os atendentes ativos). */
+  async definirStatusMissao(id, status) {
+    const m = (await this.d.listMissoes()).find(x => x.id === id);
+    if (!m) return { erro: 'Missão não encontrada.' };
+    if (!['andamento', 'cumprida', 'nao_cumprida'].includes(status)) return { erro: 'Situação inválida.' };
+    if (status === m.status) return { missao: m };
+    for (const b of m.bonusIds || []) await this.d.deleteBonus(b);   // saindo de "cumprida" (ou refazendo): desfaz o pagamento
+    m.bonusIds = []; m.status = status;
+    if (status === 'cumprida') {
+      m.cumpridaEm = hoje();
+      for (const u of (await this.listarAtendentes()).filter(x => x.ativo)) {
+        const r = await this.concederBonus({ userId: u.id, data: m.cumpridaEm, pontos: m.bonus, tipo: 'outro', motivo: 'Missão: ' + m.titulo });
+        if (r.bonus) m.bonusIds.push(r.bonus.id);
+      }
+    } else delete m.cumpridaEm;
+    await this.d.saveMissao(m);
+    return { missao: m };
+  }
+  async excluirMissao(id) {
+    const m = (await this.d.listMissoes()).find(x => x.id === id);
+    if (!m) return { erro: 'Missão não encontrada.' };
+    for (const b of m.bonusIds || []) await this.d.deleteBonus(b);
+    await this.d.deleteMissao(id);
+    return { ok: true };
+  }
 }
 
 module.exports = { Store, hashSenha, confereSenha, hoje };

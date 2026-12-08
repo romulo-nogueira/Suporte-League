@@ -33,6 +33,14 @@ function missaoRecente(missoes, hojeStr, metaPadrao, userId) {
   };
 }
 
+/** Missões extras que aparecem para o time: em andamento (até 7 dias depois do prazo) e as cumpridas na última semana. */
+async function missoesExtras(store, hojeStr) {
+  const limite = addDias(hojeStr, -7);
+  return (await store.listarMissoes())
+    .filter(m => (m.status === 'andamento' && m.fim >= limite) || (m.status === 'cumprida' && (m.cumpridaEm || m.fim) >= limite))
+    .map(m => ({ id: m.id, titulo: m.titulo, descricao: m.descricao, bonus: m.bonus, inicio: m.inicio, fim: m.fim, status: m.status, encerrada: m.status === 'andamento' && m.fim < hojeStr, futura: m.inicio > hojeStr }));
+}
+
 async function painelAtendente(store, userId, mes) {
   const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id);
   const hojeStr = hoje();
@@ -71,6 +79,7 @@ async function painelAtendente(store, userId, mes) {
   const recentes = (await store.entradas({ desde: addDias(segundaDe(hojeStr), -7) })).filter(e => ativos.includes(e.userId));
   const missao = missaoRecente(missoesSemanais(recentes, configs, hojeStr), hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta, userId);
   missao.mes = { cumpridas: pagas.filter(m => m.participantes.includes(userId)).length, pontos: meu.missao };
+  missao.extras = await missoesExtras(store, hojeStr);
 
   // conquistas usam o histórico inteiro do atendente
   const todasMinhas = await store.entradas({ userId }), todosBonus = await store.listarBonus({ userId });
@@ -130,7 +139,7 @@ async function painelRanking(store, mes) {
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
   const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, destaque, evolucao, missao: { atual: missao.atual, anterior: missao.anterior } };
+  return { mes, atualizadoEm: ultima || null, top, destaque, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };
