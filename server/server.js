@@ -259,6 +259,12 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true });
     }
 
+    if (rota === 'DELETE /api/admin/config') {
+      const e = await store.excluirConfig(url.searchParams.get('from') || '');
+      if (e) throw erro(400, e);
+      return json(res, 200, { ok: true });
+    }
+
     if (rota === 'GET /api/admin/lancamentos') {
       const data = url.searchParams.get('data') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw erro(400, 'Data inválida.');

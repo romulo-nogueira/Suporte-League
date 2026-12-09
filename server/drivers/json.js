@@ -36,6 +36,7 @@ class JsonDriver {
   }
 
   async listConfigs() { return this.db.configs.map(c => ({ ...c })); }
+  async deleteConfig(from) { this.db.configs = this.db.configs.filter(x => x.from !== from); this._save(); }
   async saveConfig(c) {
     const i = this.db.configs.findIndex(x => x.from === c.from);
     if (i >= 0) this.db.configs[i] = c; else this.db.configs.push(c);

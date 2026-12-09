@@ -40,6 +40,7 @@ class MongoDriver {
   }
 
   async listConfigs() { return this.C.find({}, SEM_ID).sort({ from: 1 }).toArray(); }
+  async deleteConfig(from) { await this.C.deleteOne({ _id: from }); }
   async saveConfig(c) { await this.C.replaceOne({ _id: c.from }, { ...c, _id: c.from }, { upsert: true }); }
 
   async listEntries({ data, desde, ate, userId } = {}) {
