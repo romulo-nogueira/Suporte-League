@@ -300,13 +300,15 @@
   }
 
   /* ----- aba 2: metas e regras ----- */
-  async function abaMetas(root) {
+  async function abaMetas(root, sel) {
     const { versoes } = await api('GET', '/admin/config');
-    const atual = S.configNaData(versoes, hoje()).config;
+    const vigenteHoje = S.configNaData(versoes, hoje());
+    const editando = sel && versoes.find(v => v.from === sel);   // versão escolhida na lista; senão, a que vale hoje
+    const atual = (editando || vigenteHoje).config;
     const campos = {};
     const frase = h('div', {});
     const somaEl = h('div', { class: 'aviso' });
-    const vigencia = h('input', { type: 'date', value: hoje() });
+    const vigencia = h('input', { type: 'date', value: editando ? editando.from : hoje() });
     const trava = h('input', { type: 'number', step: '0.1', min: '0', max: '5', value: atual.travaCsatMin });
     const teto = h('input', { type: 'number', step: '1', min: '100', max: '200', value: atual.teto });
     const msg = h('p', { class: 'err' });
@@ -349,7 +351,14 @@
       msg.textContent = '';
       const c = lerConfig();
       if (isNaN(c.indicadores.tma.meta)) { msg.textContent = 'TMA: informe a meta no formato mm:ss (ex.: 6:00).'; return; }
-      try { await api('PUT', '/admin/config', { from: vigencia.value, config: c }); toast('Metas salvas. Valem a partir de ' + vigencia.value.split('-').reverse().join('/') + '.'); abaMetas(root); }
+      const br = d => d.split('-').reverse().join('/');
+      const depois = versoes.filter(v => v.from > vigencia.value);
+      if (depois.length && !confirm(`Atenção: já existe uma versão de metas a partir de ${depois.map(v => br(v.from)).join(', ')}. Ela continua valendo depois de ${br(vigencia.value)}, então estas metas só valem até lá.
+
+Se a intenção é que estas metas valham a partir de hoje, cancele e exclua a versão mais nova na lista abaixo.
+
+Salvar mesmo assim?`)) return;
+      try { await api('PUT', '/admin/config', { from: vigencia.value, config: c }); toast('Metas salvas. Valem a partir de ' + br(vigencia.value) + '.'); abaMetas(root, vigencia.value); }
       catch (e) { msg.textContent = e.message; }
     } }, 'Salvar metas');
 
@@ -362,7 +371,19 @@
         h('label', { class: 'f' }, 'Vale a partir de', vigencia)),
       h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, TMA e Produtividade valem metade. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
       msg, h('div', { class: 'row end' }, salvar),
-      versoes.length > 1 ? h('p', { class: 'muted' }, 'Versões de metas desde: ' + versoes.map(v => v.from.split('-').reverse().join('/')).join(' · ')) : '');
+      h('div', { class: 'sec' }, 'Versões de metas'),
+      h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Cada versão vale da sua data até a data da próxima. Para corrigir, clique em Editar, ajuste e salve com a mesma data. A que está marcada como “vale hoje” é a que o painel usa agora.'),
+      ...versoes.map(v => {
+        const i = v.config.indicadores, tag = v.from === vigenteHoje.from ? ' · vale hoje' : v.from > hoje() ? ' · futura' : '';
+        return h('div', { class: 'row', style: 'align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)' },
+          h('div', { style: 'flex:1;min-width:200px' }, h('b', {}, 'desde ' + v.from.split('-').reverse().join('/')), h('span', { class: 'muted' }, tag),
+            h('div', { class: 'muted' }, `CSAT ${nf(i.csat.meta, 1)} · FCR ${nf(i.fcr.meta, 0)}% · TMA ${fmtMMSS(i.tma.meta)} · Prod. ${nf(i.prod.meta, 0)}`)),
+          h('button', { class: 'btn', type: 'button', 'aria-pressed': String(!!editando && editando.from === v.from), onclick: () => abaMetas(root, v.from) }, 'Editar'),
+          versoes.length > 1 ? h('button', { class: 'link-excluir', type: 'button', onclick: async () => {
+            if (!confirm('Excluir as metas “desde ' + v.from.split('-').reverse().join('/') + '”?\n\nOs dias já lançados mantêm os pontos que já foram calculados.')) return;
+            try { await api('DELETE', '/admin/config?from=' + v.from); toast('Versão excluída.'); abaMetas(root); } catch (e) { msg.textContent = e.message; }
+          } }, 'Excluir') : null);
+      }));
     atualiza();
   }
 

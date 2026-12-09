@@ -163,6 +163,15 @@ class Store {
     return '';
   }
 
+  /** Remove uma versão de metas (nunca a última que sobra). Os dias já lançados mantêm os pontos gravados. */
+  async excluirConfig(from) {
+    const l = await this.d.listConfigs();
+    if (!l.some(c => c.from === from)) return 'Versão de metas não encontrada.';
+    if (l.length < 2) return 'Precisa existir pelo menos uma versão de metas.';
+    await this.d.deleteConfig(from);
+    return '';
+  }
+
   /* ----- lançamentos ----- */
   entradas(filtro) { return this.d.listEntries(filtro); }
   /** Os pontos são gravados com a meta vigente no dia do lançamento: mudar a meta depois não reescreve o passado. */

@@ -74,6 +74,7 @@ async function cenarios(nome, driver) {
   assert.ok((await s.salvarConfig('2027-02-01', ruim)).includes('100'), t('rejeita pesos != 100'));
   assert.ok(await s.salvarConfig('01/02/2027', nova), t('rejeita data inválida'));
   assert.strictEqual((await s.listarConfigs()).length, 2, t('versões de metas'));
+assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('excluir versão inexistente'));  assert.strictEqual(await s.excluirConfig('2027-01-01'), '', t('exclui uma versão de metas'));  assert.strictEqual((await s.listarConfigs()).length, 1, t('sobrou a versão padrão'));  assert.ok((await s.excluirConfig('2000-01-01')).includes('pelo menos uma'), t('nunca exclui a última versão'));  assert.strictEqual(await s.salvarConfig('2027-01-01', nova), '', t('recria a versão para os testes seguintes'));
 
   // bônus manuais
   const b1 = await s.concederBonus({ userId: ana.id, data: '2026-12-08', pontos: 10, tipo: 'elogio', motivo: 'Elogio do cliente' });
