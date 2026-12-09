@@ -24,23 +24,23 @@ async function cenarios(nome, driver) {
 
   // usuários
   assert.ok(!(await s.existeAdmin()), t('sem admin no início'));
-  const adm = await s.criarUsuario({ nome: 'Chefe', usuario: 'Chefe', senha: 'segredo1' }, 'admin');
+  const adm = await s.criarUsuario({ nome: 'Chefe', usuario: 'Chefe', senha: 'segredo1234' }, 'admin');
   assert.ok(adm.user && await s.existeAdmin(), t('cria admin'));
   assert.ok(await s.definirNomeAdmin('Romulo Nogueira') && !(await s.definirNomeAdmin('Romulo Nogueira')), t('nome do admin muda só quando difere'));
   assert.strictEqual((await s.userById(adm.user.id)).nome, 'Romulo Nogueira', t('nome do admin gravado'));
-  const ana = (await s.criarUsuario({ nome: 'Ana Souza', usuario: 'ana', senha: 'abc123', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
+  const ana = (await s.criarUsuario({ nome: 'Ana Souza', usuario: 'ana', senha: 'abc12345', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
   assert.ok(ana && ana.id, t('cria atendente'));
-  assert.ok((await s.criarUsuario({ nome: 'Outra Ana', usuario: 'ANA', senha: 'abc123' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
+  assert.ok((await s.criarUsuario({ nome: 'Outra Ana', usuario: 'ANA', senha: 'abc12345' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
   assert.ok((await s.criarUsuario({ nome: 'X', usuario: 'x1', senha: '123' })).erro, t('senha curta'));
-  const bia = (await s.criarUsuario({ nome: 'Bia Lima', usuario: 'bia', senha: 'abc123' })).user;
+  const bia = (await s.criarUsuario({ nome: 'Bia Lima', usuario: 'bia', senha: 'abc12345' })).user;
   assert.strictEqual((await s.userByLogin(' Ana ')).id, ana.id, t('busca por login'));
   const { confereSenha } = require('../server/store.js');
-  assert.ok(confereSenha('abc123', await s.userByLogin('ana')) && !confereSenha('errada', await s.userByLogin('ana')), t('senha com hash'));
+  assert.ok(confereSenha('abc12345', await s.userByLogin('ana')) && !confereSenha('errada', await s.userByLogin('ana')), t('senha com hash'));
   assert.strictEqual((await s.listarAtendentes()).length, 2, t('lista só atendentes'));
   assert.ok((await s.atualizarAtendente(bia.id, { nome: 'Bia', usuario: 'ana' })).erro, t('editar para usuário já usado'));
-  const ed = await s.atualizarAtendente(bia.id, { nome: 'Bia L.', usuario: 'bia', ativo: false, senha: 'nova123' });
+  const ed = await s.atualizarAtendente(bia.id, { nome: 'Bia L.', usuario: 'bia', ativo: false, senha: 'nova12345' });
   assert.ok(ed.user && ed.user.ativo === false && ed.user.nome === 'Bia L.', t('editar/desativar'));
-  assert.ok(confereSenha('nova123', await s.userByLogin('bia')), t('troca de senha'));
+  assert.ok(confereSenha('nova12345', await s.userByLogin('bia')), t('troca de senha'));
   assert.ok(!('hash' in ed.user) && !('salt' in ed.user), t('não expõe hash'));
 
   // lançamentos
@@ -91,7 +91,7 @@ async function cenarios(nome, driver) {
   assert.strictEqual((await s.listarBonus({})).length, 1, t('exclui bônus'));
 
   // exclusão definitiva de atendente: some junto com lançamentos e bônus; admin nunca
-  const zeca = (await s.criarUsuario({ nome: 'Zeca Teste', usuario: 'zeca', senha: 'abc123' })).user;
+  const zeca = (await s.criarUsuario({ nome: 'Zeca Teste', usuario: 'zeca', senha: 'abc12345' })).user;
   await s.lancar('2026-12-10', zeca.id, dado); await s.concederBonus({ userId: zeca.id, data: '2026-12-10', pontos: 3 });
   const antesDoZeca = [(await s.entradas({})).length, (await s.listarBonus({})).length];
   assert.ok((await s.excluirAtendente(adm.user.id)).erro, t('não exclui administrador'));
@@ -99,19 +99,19 @@ async function cenarios(nome, driver) {
   assert.ok((await s.excluirAtendente(zeca.id)).ok, t('exclui atendente'));
   assert.ok(!(await s.userByLogin('zeca')) && !(await s.userById(zeca.id)), t('cadastro removido'));
   assert.deepStrictEqual([(await s.entradas({})).length, (await s.listarBonus({})).length], [antesDoZeca[0] - 1, antesDoZeca[1] - 1], t('lançamentos e bônus dele removidos, os dos outros ficam'));
-  assert.ok((await s.criarUsuario({ nome: 'Zeca 2', usuario: 'zeca', senha: 'abc123' })).user, t('login liberado para novo cadastro'));
+  assert.ok((await s.criarUsuario({ nome: 'Zeca 2', usuario: 'zeca', senha: 'abc12345' })).user, t('login liberado para novo cadastro'));
   await s.excluirAtendente((await s.userByLogin('zeca')).id);
 
   // perfil próprio: avatar e senha
-  const pf = (await s.criarUsuario({ nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc123' })).user;
+  const pf = (await s.criarUsuario({ nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc12345' })).user;
   const pf1 = await s.atualizarPerfil(pf.id, { avatar: { emoji: '🦊', cor: '#1FA463' } });
   assert.ok(pf1.user && pf1.user.avatar.emoji === '🦊' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
-  assert.ok(confereSenha('abc123', await s.userByLogin('perfil')), t('avatar não muda a senha'));
-  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'errada', novaSenha: 'novaaa1' })).erro, t('senha atual errada é recusada'));
-  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc123', novaSenha: '123' })).erro, t('nova senha curta é recusada'));
-  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc123', novaSenha: 'novaaa1' })).user, t('troca a senha'));
+  assert.ok(confereSenha('abc12345', await s.userByLogin('perfil')), t('avatar não muda a senha'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'errada', novaSenha: 'novaaa123' })).erro, t('senha atual errada é recusada'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc12345', novaSenha: '123' })).erro, t('nova senha curta é recusada'));
+  assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc12345', novaSenha: 'novaaa123' })).user, t('troca a senha'));
   const upf = await s.userByLogin('perfil');
-  assert.ok(confereSenha('novaaa1', upf) && !confereSenha('abc123', upf), t('só a senha nova vale'));
+  assert.ok(confereSenha('novaaa123', upf) && !confereSenha('abc12345', upf), t('só a senha nova vale'));
   await s.excluirAtendente(pf.id);
 
   // missões extras do administrador
@@ -144,7 +144,7 @@ async function cenarios(nome, driver) {
   assert.ok((await s.excluirComentario(rc.id, biaM)).proibido, t('colega não apaga recado alheio'));
   assert.ok((await s.excluirComentario(rc.id, admM)).ok, t('administrador apaga qualquer recado'));
   assert.ok((await s.excluirComentario(lm.find(c => c.id !== rc.id).id, anaM)).ok, t('autor apaga o próprio recado'));
-  const cx = (await s.criarUsuario({ nome: 'Caio Mural', usuario: 'caio', senha: 'abc123' })).user;
+  const cx = (await s.criarUsuario({ nome: 'Caio Mural', usuario: 'caio', senha: 'abc12345' })).user;
   await s.criarComentario(await s.userByLogin('caio'), 'oi');
   await s.excluirAtendente(cx.id);
   assert.ok(!(await s.listarComentarios()).some(c => c.autor.nome === 'Caio Mural') && (await s.d.listComentarios()).every(c => c.userId !== cx.id), t('excluir atendente apaga os recados dele'));

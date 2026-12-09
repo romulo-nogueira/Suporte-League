@@ -2,10 +2,10 @@
 // Uso: node tools/demo.mjs [http://localhost:3000] [usuario-admin] [senha-admin]
 // Para apagar tudo que foi criado aqui: node tools/demo.mjs <url> <admin> <senha> --remover
 // (também dá para excluir cada atendente fictício em Painel de controle → Atendentes).
-// A senha dos atendentes fictícios pode ser trocada com a variável DEMO_SENHA (padrão: abc123).
+// A senha dos atendentes fictícios pode ser trocada com a variável DEMO_SENHA (padrão: abc12345).
 const args = process.argv.slice(2), remover = args.includes('--remover');
 const [base = 'http://localhost:3000', adm = 'admin', senha = 'admin123'] = args.filter(a => a !== '--remover');
-const senhaDemo = process.env.DEMO_SENHA || 'abc123';
+const senhaDemo = process.env.DEMO_SENHA || 'abc12345';
 let cookie = '';
 async function call(m, p, b) {
   const r = await fetch(base + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', cookie }, body: b && JSON.stringify(b) });

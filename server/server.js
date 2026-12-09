@@ -2,30 +2,48 @@
 /* Servidor: site estático + API JSON. Node 20+.
  * Armazenamento: MONGODB_URI definida → MongoDB (MONGODB_DB, padrão "ranking"); senão arquivo JSON em DATA_DIR.
  * Variáveis: PORT (3000) · ADMIN_USER (admin) · ADMIN_NOME (nome exibido do admin) · ADMIN_PASSWORD (1ª execução; se vazia gera uma e mostra no console)
- *            RANKING_TOKEN (opcional: painel só abre com ?t=TOKEN) · COOKIE_SECURE=1 (atrás de HTTPS) · TRUST_PROXY=1 (atrás de proxy) */
+ *            RANKING_TOKEN (opcional: painel só abre com ?t=TOKEN) · COOKIE_SECURE=1 (atrás de HTTPS) · TRUST_PROXY=1 (atrás de proxy; TRUST_PROXY=2 se houver dois proxies, ex.: CDN + hospedagem) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { Store, confereSenha, hoje } = require('./store.js');
+const { Store, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
 
 const RANKING_TOKEN = process.env.RANKING_TOKEN || '';
 const PUB = path.join(__dirname, '..', 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const SECURE = process.env.COOKIE_SECURE === '1';
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const TRUST_PROXY = Math.max(0, parseInt(process.env.TRUST_PROXY, 10) || 0);   // quantos proxies confiáveis existem à frente do servidor
 let store = null;   // aberto em start()
 
 /* ----- sessões (em memória: reiniciar o servidor desconecta as pessoas) e proteção contra tentativas de senha ----- */
 const sessoes = new Map();   // token -> { id, ate }
-const falhas = new Map();    // ip -> { n, ate }
+const falhas = new Map();    // "ip:1.2.3.4" ou "user:maria" -> { n, ate }
 const TTL = 12 * 3600e3;
+const LIMITE_IP = 30, LIMITE_USUARIO = 20, JANELA = 600e3, MAX_FALHAS = 20000;
 setInterval(() => { const t = Date.now(); for (const [k, s] of sessoes) if (s.ate < t) sessoes.delete(k); for (const [k, f] of falhas) if (f.ate < t) falhas.delete(k); }, 60e3).unref();
+/** Limite por IP e também por nome de usuário: quem troca de IP para burlar o primeiro continua preso no segundo. */
+const bloqueado = chaves => chaves.some(([k, lim]) => { const f = falhas.get(k); return f && f.ate > Date.now() && f.n >= lim; });
+function registraFalha(chaves) {
+  const t = Date.now();
+  for (const [k] of chaves) {
+    const f = falhas.get(k);
+    if (!f && falhas.size >= MAX_FALHAS) continue;   // não deixa a tabela crescer sem fim
+    falhas.set(k, { n: (f && f.ate > t ? f.n : 0) + 1, ate: t + JANELA });
+  }
+}
+/** Encerra as sessões de uma pessoa (senha trocada ou conta desativada), exceto a indicada em `manter`. */
+function encerraSessoes(userId, manter) { for (const [k, v] of sessoes) if (v.id === userId && k !== manter) sessoes.delete(k); }
 
 const erro = (status, msg) => Object.assign(new Error(msg), { status });
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p[0]).map(p => [p[0], p.slice(1).join('=')]));
-const clientIp = req => (TRUST_PROXY && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
+/** Com proxy, vale o IP que o último proxy confiável viu (o começo da lista `X-Forwarded-For` pode ser inventado por quem faz o pedido). */
+const clientIp = req => {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  return (TRUST_PROXY && xff.length ? xff[Math.max(0, xff.length - TRUST_PROXY)] : req.socket.remoteAddress) || '?';
+};
+const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 async function usuarioLogado(req) {
   const s = sessoes.get(cookies(req).sid);
@@ -43,6 +61,8 @@ async function exigeAdmin(req) {
 /* ----- HTTP ----- */
 const SEG = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex, nofollow',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
+  ...(SECURE ? { 'Strict-Transport-Security': 'max-age=15552000; includeSubDomains' } : {}),
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 };
 function json(res, status, obj, extra) {
@@ -52,6 +72,8 @@ function json(res, status, obj, extra) {
 }
 function corpo(req) {
   return new Promise((ok, no) => {
+    const tipo = String(req.headers['content-type'] || '');
+    if (Number(req.headers['content-length'] || 0) > 0 && !/^application\/json\b/i.test(tipo)) return no(erro(415, 'Formato não aceito.'));
     const ch = []; let n = 0;
     req.on('data', c => { n += c.length; if (n > 200e3) { no(erro(413, 'Requisição grande demais.')); req.destroy(); } else ch.push(c); });
     req.on('end', () => { try { ok(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { no(erro(400, 'JSON inválido.')); } });
@@ -63,14 +85,21 @@ const validaMes = url => { const m = url.searchParams.get('mes') || hoje().slice
 async function api(req, res, url) {
   const rota = req.method + ' ' + url.pathname;
   const ip = clientIp(req);
+  /* pedidos que alteram dados só valem se vierem do próprio site (segunda barreira, além do cookie SameSite) */
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const origem = req.headers.origin;
+    if (origem) { let h = ''; try { h = new URL(origem).host; } catch (e) { /* inválida */ } if (h !== req.headers.host) throw erro(403, 'Origem não permitida.'); }
+  }
 
   if (rota === 'POST /api/login') {
-    const f = falhas.get(ip);
-    if (f && f.ate > Date.now() && f.n >= 10) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
     const b = await corpo(req);
-    const u = await store.userByLogin(b.usuario || '');
-    if (!u || !u.ativo || !confereSenha(b.senha || '', u)) {
-      falhas.set(ip, { n: (f && f.ate > Date.now() ? f.n : 0) + 1, ate: Date.now() + 600e3 });
+    const login = String(b.usuario || '').trim().toLowerCase().slice(0, 60);
+    const chaves = [['ip:' + ip, LIMITE_IP], ['user:' + login, LIMITE_USUARIO]];
+    if (bloqueado(chaves)) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
+    const u = await store.userByLogin(login);
+    const certa = await confereSenhaAsync(b.senha || '', u);   // roda mesmo sem usuário: mesmo tempo de resposta
+    if (!u || !u.ativo || !certa) {
+      registraFalha(chaves);
       throw erro(401, 'Usuário ou senha incorretos.');
     }
     const sid = crypto.randomBytes(24).toString('hex');
@@ -79,7 +108,7 @@ async function api(req, res, url) {
   }
   if (rota === 'POST /api/logout') {
     sessoes.delete(cookies(req).sid);
-    return json(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': `sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` });
   }
   if (rota === 'GET /api/me') {
     const u = await usuarioLogado(req);
@@ -90,13 +119,15 @@ async function api(req, res, url) {
   if (rota === 'PUT /api/meu-perfil') {
     const u = await usuarioLogado(req);
     if (!u) throw erro(401, 'Sessão expirada. Entre novamente.');
-    const f = falhas.get(ip);
-    if (f && f.ate > Date.now() && f.n >= 10) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
-    const r = await store.atualizarPerfil(u.id, await corpo(req));
+    const chaves = [['ip:' + ip, LIMITE_IP], ['user:' + u.usuario, LIMITE_USUARIO]];
+    if (bloqueado(chaves)) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
+    const b = await corpo(req);
+    const r = await store.atualizarPerfil(u.id, b);
     if (r.erro) {
-      if (r.senha) falhas.set(ip, { n: (f && f.ate > Date.now() ? f.n : 0) + 1, ate: Date.now() + 600e3 });
+      if (r.senha) registraFalha(chaves);
       throw erro(400, r.erro);
     }
+    if (b.novaSenha) encerraSessoes(u.id, cookies(req).sid);   // trocou a senha: as outras sessões deixam de valer
     return json(res, 200, r);
   }
 
@@ -125,7 +156,7 @@ async function api(req, res, url) {
 
   /* ----- painel público de ranking (TV / link): só pontos. RANKING_TOKEN opcional exige ?t=... ----- */
   if (rota === 'GET /api/ranking') {
-    if (RANKING_TOKEN && url.searchParams.get('t') !== RANKING_TOKEN) throw erro(401, 'Link do ranking inválido.');
+    if (RANKING_TOKEN && !igual(url.searchParams.get('t') || '', RANKING_TOKEN)) throw erro(401, 'Link do ranking inválido.');
     return json(res, 200, await painelRanking(store, validaMes(url)));
   }
 
@@ -178,11 +209,14 @@ async function api(req, res, url) {
     if (req.method === 'DELETE' && p.startsWith('atendentes/')) {
       const r = await store.excluirAtendente(p.split('/')[1]);
       if (r.erro) throw erro(404, r.erro);
+      encerraSessoes(p.split('/')[1]);
       return json(res, 200, r);
     }
     if (req.method === 'PUT' && p.startsWith('atendentes/')) {
-      const r = await store.atualizarAtendente(p.split('/')[1], await corpo(req));
+      const b = await corpo(req), id = p.split('/')[1];
+      const r = await store.atualizarAtendente(id, b);
       if (r.erro) throw erro(400, r.erro);
+      if (b.senha || b.ativo === false) encerraSessoes(id);   // senha redefinida ou conta desativada: derruba as sessões abertas
       return json(res, 200, r);
     }
 
@@ -235,7 +269,8 @@ async function api(req, res, url) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 function estatico(req, res, url) {
-  let p = decodeURIComponent(url.pathname);
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch (e) { throw erro(400, 'Endereço inválido.'); }
   if (p === '/ranking.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); }   // endereço antigo do ranking
   if (p === '/') p = '/index.html';           // o ranking é a página inicial, aberta a todos
   else if (p === '/area') p = '/area.html';   // login e área individual

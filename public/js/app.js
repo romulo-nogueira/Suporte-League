@@ -139,7 +139,7 @@
     const P = { emoji: (user.avatar || {}).emoji || '', cor: (user.avatar || {}).cor || CORES[0] };
     const prev = h('div'), emojis = h('div', { class: 'emojis' }), cores = h('div', { class: 'cores' }), msg = h('p', { class: 'err', role: 'alert' });
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
-    const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'mínimo 6 caracteres' });
+    const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
@@ -413,7 +413,7 @@
       A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
-      f.senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: u ? 'deixe em branco para manter' : 'mínimo 6 caracteres' });
+      f.senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: u ? 'deixe em branco para manter' : 'mínimo 8 caracteres' });
       f.ativo = h('input', { type: 'checkbox', ...(u ? (u.ativo ? { checked: true } : {}) : { checked: true }) });
       f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
       f.form.replaceChildren(
