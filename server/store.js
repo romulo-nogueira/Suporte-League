@@ -27,6 +27,9 @@ function confereSenhaAsync(senha, u) {
     ok(!err && !!u && h.length === ref.length && crypto.timingSafeEqual(h, ref));
   }));
 }
+/** Senha temporária: 10 caracteres aleatórios, sem os que se confundem (0/O, 1/l/I) para ficar fácil de ditar e digitar. */
+const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+const gerarSenhaTemp = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
 /** Tamanho mínimo da senha: o administrador tem acesso a tudo, então a exigência é maior. */
 const SENHA_MIN = { admin: 10, atendente: 8 };
 const msgSenha = papel => `A senha precisa ter pelo menos ${SENHA_MIN[papel] || 8} caracteres.`;
@@ -51,7 +54,7 @@ class Store {
   close() { return this.d.close(); }
 
   /* ----- usuários ----- */
-  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo }; }
+  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -87,12 +90,24 @@ class Store {
     try { await this.d.saveUser(u); return null; }
     catch (e) { if (e.duplicado) return 'Este usuário já existe.'; throw e; }   // corrida entre dois cadastros iguais
   }
+  /** Atendente sem senha informada → o sistema gera uma temporária (devolvida uma única vez em `senhaTemporaria`)
+   *  e a pessoa é obrigada a trocá-la no primeiro acesso. */
   async criarUsuario(d, papel = 'atendente') {
+    const temp = !d.senha && papel === 'atendente' ? gerarSenhaTemp() : null;
+    if (temp) d = { ...d, senha: temp };
     const v = await this._validarUser(d, null, papel);
     if (typeof v === 'string') return { erro: v };
-    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), criadoEm: new Date().toISOString() };
+    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), ...(temp ? { trocarSenha: true } : {}), criadoEm: new Date().toISOString() };
     const e = await this._gravarUser(u);
-    return e ? { erro: e } : { user: this.publico(u) };
+    return e ? { erro: e } : { user: this.publico(u), ...(temp ? { senhaTemporaria: temp } : {}) };
+  }
+  /** O administrador gera outra senha temporária (esqueceu a senha, por exemplo); a pessoa troca no próximo acesso. */
+  async redefinirSenha(id) {
+    const u = await this.userById(id);
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    const temp = gerarSenhaTemp();
+    await this._gravarUser({ ...u, ...hashSenha(temp), trocarSenha: true });
+    return { senhaTemporaria: temp };
   }
   /** Exclusão definitiva de um atendente, com os lançamentos e bônus dele. Nunca apaga administrador. */
   async excluirAtendente(id) {
@@ -109,7 +124,7 @@ class Store {
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
     const v = await this._validarUser(d, u);
     if (typeof v === 'string') return { erro: v };
-    const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? hashSenha(d.senha) : {}) };
+    const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? { ...hashSenha(d.senha), trocarSenha: true } : {}) };
     const e = await this._gravarUser(novo);
     return e ? { erro: e } : { user: this.publico(novo) };
   }
@@ -124,7 +139,9 @@ class Store {
     if (d.novaSenha) {
       if (!await confereSenhaAsync(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
       if (String(d.novaSenha).length < SENHA_MIN[u.papel]) return { erro: msgSenha(u.papel).replace('A senha', 'A nova senha') };
+      if (String(d.novaSenha) === String(d.senhaAtual)) return { erro: 'A nova senha precisa ser diferente da atual.' };
       Object.assign(novo, hashSenha(String(d.novaSenha)));
+      delete novo.trocarSenha;
     }
     const e = await this._gravarUser(novo);
     return e ? { erro: e } : { user: this.publico(novo) };
