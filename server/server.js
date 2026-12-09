@@ -45,11 +45,14 @@ const clientIp = req => {
 };
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
-async function usuarioLogado(req) {
+/** `livre`: telas de troca de senha, logout e "quem sou eu". Com senha temporária pendente, todo o resto fica bloqueado. */
+async function usuarioLogado(req, livre = false) {
   const s = sessoes.get(cookies(req).sid);
   if (!s || s.ate < Date.now()) return null;
   const u = await store.userById(s.id);
-  return u && u.ativo ? u : null;
+  if (!u || !u.ativo) return null;
+  if (u.trocarSenha && !livre) throw Object.assign(erro(403, 'Crie sua senha para continuar.'), { trocarSenha: true });
+  return u;
 }
 async function exigeAdmin(req) {
   const u = await usuarioLogado(req);
@@ -111,13 +114,13 @@ async function api(req, res, url) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': `sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` });
   }
   if (rota === 'GET /api/me') {
-    const u = await usuarioLogado(req);
+    const u = await usuarioLogado(req, true);
     return json(res, 200, { user: u ? store.publico(u) : null });
   }
 
   /* perfil próprio: avatar e senha (a senha atual é exigida; erros repetidos entram no limite de tentativas) */
   if (rota === 'PUT /api/meu-perfil') {
-    const u = await usuarioLogado(req);
+    const u = await usuarioLogado(req, true);
     if (!u) throw erro(401, 'Sessão expirada. Entre novamente.');
     const chaves = [['ip:' + ip, LIMITE_IP], ['user:' + u.usuario, LIMITE_USUARIO]];
     if (bloqueado(chaves)) throw erro(429, 'Muitas tentativas. Aguarde alguns minutos.');
@@ -182,7 +185,8 @@ async function api(req, res, url) {
       return json(res, 200, r);
     }
     if (rota === 'POST /api/admin/atendentes') {
-      const r = await store.criarUsuario(await corpo(req));
+      const b = await corpo(req); delete b.senha;   // sempre senha temporária gerada pelo sistema
+      const r = await store.criarUsuario(b);
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
     }
@@ -206,6 +210,13 @@ async function api(req, res, url) {
       else if (req.method === 'DELETE' && !acao) r = await store.excluirMissao(id);
       if (r) { if (r.erro) throw erro(r.erro === 'Missão não encontrada.' ? 404 : 400, r.erro); return json(res, 200, r); }
     }
+    if (req.method === 'POST' && /^atendentes\/[^/]+\/senha$/.test(p)) {
+      const id = p.split('/')[1];
+      const r = await store.redefinirSenha(id);
+      if (r.erro) throw erro(404, r.erro);
+      encerraSessoes(id);   // a senha antiga deixa de valer, inclusive nas sessões abertas
+      return json(res, 200, r);
+    }
     if (req.method === 'DELETE' && p.startsWith('atendentes/')) {
       const r = await store.excluirAtendente(p.split('/')[1]);
       if (r.erro) throw erro(404, r.erro);
@@ -214,9 +225,10 @@ async function api(req, res, url) {
     }
     if (req.method === 'PUT' && p.startsWith('atendentes/')) {
       const b = await corpo(req), id = p.split('/')[1];
+      delete b.senha;   // o administrador não digita senha: usa "gerar senha temporária"
       const r = await store.atualizarAtendente(id, b);
       if (r.erro) throw erro(400, r.erro);
-      if (b.senha || b.ativo === false) encerraSessoes(id);   // senha redefinida ou conta desativada: derruba as sessões abertas
+      if (b.ativo === false) encerraSessoes(id);   // conta desativada: derruba as sessões abertas
       return json(res, 200, r);
     }
 
@@ -293,7 +305,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw erro(405, 'Método não permitido.');
     estatico(req, res, url);
   } catch (e) {
-    if (e.status) return json(res, e.status, { erro: e.message });
+    if (e.status) return json(res, e.status, { erro: e.message, ...(e.trocarSenha ? { trocarSenha: true } : {}) });
     console.error(e);
     json(res, 500, { erro: 'Erro interno do servidor.' });
   }

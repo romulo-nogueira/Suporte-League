@@ -26,7 +26,7 @@
   async function api(method, path, body) {
     const r = await fetch('/api' + path, { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
     let d = null; try { d = await r.json(); } catch (e) { /* sem corpo */ }
-    if (!r.ok) { const e = new Error((d && d.erro) || 'Erro ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error((d && d.erro) || 'Erro ' + r.status); e.status = r.status; e.trocarSenha = !!(d && d.trocarSenha); throw e; }
     return d;
   }
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -63,8 +63,31 @@
     usuario.focus();
   }
 
+  /* ---------- primeiro acesso: troca obrigatória da senha temporária ---------- */
+  function telaTrocaSenha(user) {
+    const msg = h('p', { class: 'err', role: 'alert' });
+    const atual = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+    const nova = h('input', { type: 'password', autocomplete: 'new-password', required: true, placeholder: 'mínimo 8 caracteres' });
+    const repete = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+    const btn = h('button', { class: 'btn primary', type: 'submit' }, 'Salvar e entrar');
+    $app.replaceChildren(h('div', { class: 'login' }, h('form', {
+      onsubmit: async ev => {
+        ev.preventDefault(); msg.textContent = '';
+        if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
+        btn.disabled = true;
+        try { const r = await api('PUT', '/meu-perfil', { senhaAtual: atual.value, novaSenha: nova.value }); toast('Senha criada. Bem-vindo(a)!'); telaInicial(r.user); }
+        catch (e) { msg.textContent = e.message; btn.disabled = false; }
+      }
+    }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')),
+    h('p', {}, h('b', {}, 'Olá, ' + user.nome.split(' ')[0] + '! '), 'Antes de continuar, crie a sua senha. A senha temporária que você recebeu serve só para este primeiro acesso.'),
+    h('label', { class: 'f' }, 'Senha temporária (a que você recebeu)', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete), msg, btn,
+    h('p', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn', type: 'button', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair')))));
+    atual.focus();
+  }
+
   /* ---------- inicial ---------- */
   function telaInicial(user) {
+    if (user.trocarSenha) return telaTrocaSenha(user);   // senha temporária: só libera o sistema depois de criar a própria
     // administrador abre direto no painel de ranking; a administração é um botão lá
     if (user.papel === 'admin') { api('GET', '/admin/ranking-link').then(r => location.replace(r.caminho), () => location.replace('/')); return; }
     const home = h('div', { class: 'home' });
@@ -413,12 +436,14 @@
       A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
-      f.senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: u ? 'deixe em branco para manter' : 'mínimo 8 caracteres' });
       f.ativo = h('input', { type: 'checkbox', ...(u ? (u.ativo ? { checked: true } : {}) : { checked: true }) });
       f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
       f.form.replaceChildren(
         h('h3', { style: 'margin-bottom:12px' }, u ? 'Editar atendente' : 'Novo atendente'),
-        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome (aparece no ranking)', f.nome), h('label', { class: 'f' }, 'Usuário (login)', f.usuario), h('label', { class: 'f' }, u ? 'Nova senha' : 'Senha', f.senha)),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome (aparece no ranking)', f.nome), h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
+        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: novaSenha }, '🔑 Gerar nova senha temporária'),
+          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso.'))
+          : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
         h('div', { class: 'sec' }, 'Avatar'),
         h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
         u ? h('label', { class: 'row', style: 'margin-top:14px' }, f.ativo, 'Ativo (desmarque para quem saiu do time; o histórico é mantido)') : '',
@@ -426,6 +451,21 @@
           u ? h('button', { class: 'link-excluir', type: 'button', onclick: excluir }, 'Excluir atendente') : h('span'),
           h('button', { class: 'btn primary', type: 'button', onclick: salvar }, u ? 'Salvar alterações' : 'Cadastrar atendente')));
       desenhaAvatar();
+    }
+    /** Mostra a senha temporária uma única vez (não fica guardada em lugar nenhum). */
+    function mostraSenha(u, senha) {
+      const copiar = h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard.writeText(senha).then(() => toast('Senha copiada.'), () => toast('Não consegui copiar: selecione e copie à mão.')); } }, '📋 Copiar senha');
+      const caixa = h('div', { class: 'senha-temp', role: 'status' },
+        h('b', {}, 'Senha temporária de ' + u.nome), h('div', { class: 'senha-valor' }, senha),
+        h('p', { class: 'muted', style: 'margin:6px 0 10px' }, 'Usuário: ' + u.usuario + '. Repasse à pessoa (ela cria a própria senha no primeiro acesso). Esta senha não aparece de novo: se perder, gere outra.'),
+        h('div', { class: 'row' }, copiar, h('button', { class: 'btn', type: 'button', onclick: () => caixa.remove() }, 'Já anotei')));
+      f.form.prepend(caixa);
+    }
+    async function novaSenha() {
+      const u = A.lista.find(a => a.id === A.sel);
+      if (!u || !confirm('Gerar uma nova senha temporária para ' + u.nome + '?\n\nA senha atual deixa de valer e ' + u.nome.split(' ')[0] + ' será desconectado(a).')) return;
+      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha'); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      catch (e) { f.msg.textContent = e.message; }
     }
     async function excluir() {
       const u = A.lista.find(a => a.id === A.sel);
@@ -440,11 +480,12 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     }
     async function salvar() {
       f.msg.textContent = '';
-      const dados = { nome: f.nome.value, usuario: f.usuario.value, senha: f.senha.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
+      const dados = { nome: f.nome.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
       try {
         const r = A.sel ? await api('PUT', '/admin/atendentes/' + A.sel, dados) : await api('POST', '/admin/atendentes', dados);
         toast(A.sel ? 'Atendente atualizado.' : 'Atendente cadastrado.');
         await carregar(); A.sel = r.user.id; desenhaLista(); desenhaForm();
+        if (r.senhaTemporaria) mostraSenha(r.user, r.senhaTemporaria);
       } catch (e) { f.msg.textContent = e.message; }
     }
 
