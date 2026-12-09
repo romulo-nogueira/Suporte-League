@@ -17,6 +17,20 @@ function confereSenha(senha, u) {
   return h.length === ref.length && crypto.timingSafeEqual(h, ref);
 }
 
+/** Confere a senha sem bloquear o servidor (scrypt assíncrono). Sem usuário, compara com um hash falso: o tempo de resposta
+ *  é o mesmo e não revela quais logins existem. */
+const FALSO = { salt: crypto.randomBytes(16).toString('hex'), hash: crypto.randomBytes(64).toString('hex') };
+function confereSenhaAsync(senha, u) {
+  const alvo = u || FALSO;
+  return new Promise(ok => crypto.scrypt(String(senha), alvo.salt, 64, (err, h) => {
+    const ref = Buffer.from(alvo.hash, 'hex');
+    ok(!err && !!u && h.length === ref.length && crypto.timingSafeEqual(h, ref));
+  }));
+}
+/** Tamanho mínimo da senha: o administrador tem acesso a tudo, então a exigência é maior. */
+const SENHA_MIN = { admin: 10, atendente: 8 };
+const msgSenha = papel => `A senha precisa ter pelo menos ${SENHA_MIN[papel] || 8} caracteres.`;
+
 class Store {
   constructor(driver) { this.d = driver; }
 
@@ -53,15 +67,15 @@ class Store {
     return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
-  async _validarUser(d, atual) {
+  async _validarUser(d, atual, papel = 'atendente') {
     const nome = String(d.nome || '').trim().slice(0, 60);
     const usuario = String(d.usuario || '').trim().toLowerCase();
     if (!nome) return 'Informe o nome.';
     if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return 'Usuário: 3 a 30 caracteres (letras minúsculas, números, ponto, hífen ou _).';
     const outro = await this.d.userByUsuario(usuario);
     if (outro && (!atual || outro.id !== atual.id)) return 'Este usuário já existe.';
-    if (!atual && String(d.senha || '').length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
-    if (atual && d.senha && String(d.senha).length < 6) return 'A nova senha precisa ter pelo menos 6 caracteres.';
+    if (!atual && String(d.senha || '').length < SENHA_MIN[papel]) return msgSenha(papel);
+    if (atual && d.senha && String(d.senha).length < SENHA_MIN[papel]) return msgSenha(papel).replace('A senha', 'A nova senha');
     return { nome, usuario };
   }
   _avatar(a) {
@@ -74,7 +88,7 @@ class Store {
     catch (e) { if (e.duplicado) return 'Este usuário já existe.'; throw e; }   // corrida entre dois cadastros iguais
   }
   async criarUsuario(d, papel = 'atendente') {
-    const v = await this._validarUser(d, null);
+    const v = await this._validarUser(d, null, papel);
     if (typeof v === 'string') return { erro: v };
     const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), criadoEm: new Date().toISOString() };
     const e = await this._gravarUser(u);
@@ -108,8 +122,8 @@ class Store {
     const novo = { ...u };
     if (d.avatar) novo.avatar = this._avatar(d.avatar);
     if (d.novaSenha) {
-      if (!confereSenha(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
-      if (String(d.novaSenha).length < 6) return { erro: 'A nova senha precisa ter pelo menos 6 caracteres.' };
+      if (!await confereSenhaAsync(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
+      if (String(d.novaSenha).length < SENHA_MIN[u.papel]) return { erro: msgSenha(u.papel).replace('A senha', 'A nova senha') };
       Object.assign(novo, hashSenha(String(d.novaSenha)));
     }
     const e = await this._gravarUser(novo);
@@ -256,4 +270,4 @@ class Store {
   }
 }
 
-module.exports = { Store, hashSenha, confereSenha, hoje };
+module.exports = { Store, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };

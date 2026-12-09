@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/server.js",
     "start:env": "node --env-file=.env server/server.js",
-    "test": "node test/scoring.test.js && node test/gamificacao.test.js && node test/store.test.js",
+    "test": "node test/scoring.test.js && node test/gamificacao.test.js && node test/store.test.js && node test/seguranca.test.js",
     "demo": "node tools/demo.mjs",
     "migrar": "node --env-file=.env tools/migrar-para-mongo.js"
   },

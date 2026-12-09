@@ -45,7 +45,7 @@ As senhas ficam só como hash (scrypt com sal). O código de armazenamento está
    $env:MONGODB_URI_TESTE = "mongodb+srv://..."; $env:MONGODB_DB_TESTE = "ranking_teste"; npm test
    ```
    (o nome do banco precisa terminar em `_teste`: o teste apaga o que houver nele).
-3. **Variáveis de ambiente** no serviço de hospedagem (modelo em `.env.example`): `MONGODB_URI`, `MONGODB_DB`, `ADMIN_USER`, `ADMIN_PASSWORD`, `COOKIE_SECURE=1`, `TRUST_PROXY=1`, `NODE_ENV=production` e, se quiser, `RANKING_TOKEN`.
+3. **Variáveis de ambiente** no serviço de hospedagem (modelo em `.env.example`): `MONGODB_URI`, `MONGODB_DB`, `ADMIN_USER`, `ADMIN_PASSWORD`, `COOKIE_SECURE=1`, `TRUST_PROXY=1` (ou `2` se houver CDN na frente), `NODE_ENV=production` e, se quiser, `RANKING_TOKEN`.
 4. **Comando de start:** `npm start` (Node 20+). Qualquer hospedagem Node serve (Render, Railway, Fly.io, VPS…). Como os dados ficam no Atlas, o disco da hospedagem pode ser descartável.
 5. **Primeiro acesso:** entre com `ADMIN_USER` / `ADMIN_PASSWORD`, cadastre os atendentes e ajuste as metas.
 
