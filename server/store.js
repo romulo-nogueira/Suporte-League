@@ -47,8 +47,19 @@ class Store {
   static async comDriver(driver) {
     await driver.init();
     const s = new Store(driver);
-    if (!(await driver.listConfigs()).length) await driver.saveConfig({ from: '2000-01-01', config: Scoring.CONFIG_PADRAO });
+    const versoes = await driver.listConfigs();
+    if (!versoes.length) await driver.saveConfig({ from: '2000-01-01', config: Scoring.CONFIG_PADRAO });
+    else await Store.migrarQualidade(driver, versoes);
     return s;
+  }
+  /** Bancos criados com o modelo antigo (Produtividade): cria uma versão de metas a partir de hoje com a Qualidade de registro e os
+   *  novos pesos, mantendo meta/degrau/pontos de CSAT, FCR e TMA. Dias anteriores continuam com as regras e os pontos que já tinham. */
+  static async migrarQualidade(driver, versoes) {
+    if (versoes.some(v => v.config.indicadores.qual)) return;
+    const ult = versoes.reduce((a, b) => (a.from > b.from ? a : b)).config, P = Scoring.CONFIG_PADRAO;
+    const ind = {};
+    for (const k of Scoring.INDICADORES) ind[k] = { ...P.indicadores[k], ...(ult.indicadores[k] && k !== 'qual' ? { meta: ult.indicadores[k].meta, degrau: ult.indicadores[k].degrau, pontos: ult.indicadores[k].pontos } : {}), peso: P.indicadores[k].peso };
+    await driver.saveConfig({ from: hoje(), config: { indicadores: ind, travaCsatMin: ult.travaCsatMin, teto: ult.teto } });
   }
   get tipo() { return this.d.tipo; }
   close() { return this.d.close(); }
@@ -155,8 +166,8 @@ class Store {
     const erro = Scoring.validarConfig(config);
     if (erro) return erro;
     const limpo = { indicadores: {}, travaCsatMin: config.travaCsatMin, teto: config.teto };
-    for (const k of Scoring.INDICADORES) {
-      const i = config.indicadores[k], base = Scoring.CONFIG_PADRAO.indicadores[k];
+    for (const k of Scoring.indicadoresDe(config)) {
+      const i = config.indicadores[k], base = Scoring.CONFIG_PADRAO.indicadores[k] || Scoring.PROD_LEGADO;
       limpo.indicadores[k] = { nome: base.nome, unidade: base.unidade, menorMelhor: base.menorMelhor, meta: i.meta, degrau: i.degrau, pontos: i.pontos, peso: i.peso };
     }
     await this.d.saveConfig({ from, config: limpo });
@@ -185,10 +196,11 @@ class Store {
       if (!Number.isInteger(n) || n < 0 || n > 100000) return { erro: `Quantidade da nota ${k} inválida.` };
       notas[k] = n;
     }
-    const entrada = { tmaSeg: Number(d.tmaSeg), notas, fcr: Number(d.fcr), atend: Number(d.atend) };
+    const entrada = { tmaSeg: Number(d.tmaSeg), notas, fcr: Number(d.fcr), atend: Number(d.atend), registros: Number(d.registros) };
     if (!(entrada.tmaSeg > 0) || entrada.tmaSeg > 86400) return { erro: 'Informe o TMA (maior que zero).' };
     if (!(entrada.fcr >= 0 && entrada.fcr <= 100)) return { erro: 'FCR deve ficar entre 0 e 100%.' };
-    if (!Number.isInteger(entrada.atend) || entrada.atend < 0 || entrada.atend > 100000) return { erro: 'Atendimentos inválido.' };
+    if (!Number.isInteger(entrada.atend) || entrada.atend < 1 || entrada.atend > 100000) return { erro: 'Informe o volume atendido no OPA (maior que zero).' };
+    if (!Number.isInteger(entrada.registros) || entrada.registros < 0 || entrada.registros > 100000) return { erro: 'Informe a quantidade de registros feitos no IXC.' };
     const calc = Scoring.calcular(await this.configNaData(data), entrada);
     if (!calc) return { erro: 'Informe ao menos uma avaliação de CSAT.' };
     const reg = { data, userId, ...entrada, csatMedia: calc.csatMedia, pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };

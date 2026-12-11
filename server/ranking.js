@@ -77,7 +77,8 @@ async function painelAtendente(store, userId, mes) {
     csat: nAval ? Math.round(Scoring.csatMedia(notasMes) * 100) / 100 : null,
     fcr: Math.round(pond(e => e.fcr) * 10) / 10,
     tma: Math.round(pond(e => e.tmaSeg)),
-    prod: Math.round(atend / meus.length * 10) / 10   // média por dia
+    prod: Math.round(atend / meus.length * 10) / 10,   // volume médio por dia (OPA)
+    qual: (() => { const c = meus.filter(e => e.registros != null); const a = c.reduce((s, e) => s + e.atend, 0); return a ? Math.round(c.reduce((s, e) => s + e.registros, 0) / a * 1000) / 10 : null; })()   // registros IXC ÷ atendimentos OPA
   } : null;
 
   const cfg = await store.configNaData(ultimo ? ultimo.data : mes + '-28');
@@ -98,7 +99,7 @@ async function painelAtendente(store, userId, mes) {
     conquistas: conquistas(todasMinhas, todosBonus),
     mes,
     metas: cfg,
-    ultimo: ultimo && { data: ultimo.data, total: ultimo.total, bonusSequencia: diaUltimo ? diaUltimo.bonus : 0, pontos: ultimo.pontos, trava: ultimo.trava, valores: { csat: ultimo.csatMedia, fcr: ultimo.fcr, tma: ultimo.tmaSeg, prod: ultimo.atend }, notas: ultimo.notas },
+    ultimo: ultimo && { data: ultimo.data, total: ultimo.total, bonusSequencia: diaUltimo ? diaUltimo.bonus : 0, pontos: ultimo.pontos, trava: ultimo.trava, valores: { csat: ultimo.csatMedia, fcr: ultimo.fcr, tma: ultimo.tmaSeg, prod: ultimo.atend, qual: ultimo.registros != null && ultimo.atend > 0 ? Scoring.qualidade(ultimo.registros, ultimo.atend) : null, registros: ultimo.registros != null ? ultimo.registros : null }, notas: ultimo.notas },
     mensal,
     pontosMes,
     diasLancados: meus.length,

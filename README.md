@@ -9,7 +9,10 @@ Acompanhamento diário e ranking (gamificação) para o time de atendimento.
 
 ## Gamificação
 
-- **Pontos do dia:** 100 na meta; cada degrau a favor soma, contra tira (0 a 120 por indicador), depois os pesos. Trava: CSAT abaixo do mínimo faz TMA e Produtividade valerem metade.
+- **Pontos do dia:** 100 na meta; cada degrau a favor soma, contra tira (0 a 120 por indicador), depois os pesos. Trava: CSAT abaixo do mínimo faz o TMA valer metade.
+- **Indicadores e pesos padrão:** CSAT 30% · FCR 25% · Qualidade de registro 25% · TMA 20% (tudo ajustável em *Metas e regras*).
+- **Qualidade de registro:** registros feitos no IXC ÷ volume atendido no OPA, em %. Padrão: meta 95%, cada ponto percentual vale ±2. No lançamento o admin informa os dois números (volume do OPA e registros do IXC); o volume deixou de pontuar sozinho.
+- **Bancos antigos:** ao abrir, o sistema cria uma versão de metas a partir do dia com o novo modelo (mantendo as metas de CSAT, FCR e TMA). Dias anteriores mantêm as regras e os pontos que já tinham.
 - **Sequência:** dias seguidos com 100+ pontos. Do 2º dia em diante o dia ganha +5 por dia de sequência (2º: +5, 3º: +10…), teto +25. Folgas/fins de semana não quebram (só um dia abaixo de 100). Recomeça a cada mês.
 - **Bônus manual:** o admin concede pontos (0,1 a 100) com motivo; "Elogio de cliente" libera a conquista 💬. Só soma, nunca tira.
 - **Missão do time:** em cada semana (segunda a domingo), se TODOS os atendentes que lançaram tiverem CSAT semanal (média de todas as notas da semana) igual ou acima da meta, cada um ganha +20 pontos. O bônus só vale com a semana encerrada e cai no mês do último dia lançado dela. O painel público mostra só o andamento ("4 de 6 no alvo"), nunca quem falta.

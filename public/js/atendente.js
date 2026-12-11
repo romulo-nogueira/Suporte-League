@@ -9,7 +9,7 @@
     const alvo = h('div');
     root.replaceChildren(alvo);
 
-    const fmt = (k, v) => v == null ? '–' : k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' ? nf(v, 1) + '%' : nf(v, 0);
+    const fmt = (k, v) => v == null ? '–' : k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' || k === 'qual' ? nf(v, 1) + '%' : nf(v, 0);
     const dataBR = d => d.split('-').reverse().join('/');
     const ord = n => n + 'º';
 
@@ -158,18 +158,18 @@
         kpi('Sua posição', ord(pos.geral), `de ${pos.de} atendentes`),
         kpi('Posição em notas 5', ord(pos.notas5), 'no mês, entre o time'));
 
-      const inds = h('div', { class: 'kpis' }, ['csat', 'fcr', 'tma', 'prod'].map(k => {
+      const inds = h('div', { class: 'kpis' }, Scoring.indicadoresDe(metas).map(k => {
         const i = I[k], s = situacao(i, ultimo.valores[k]);
         return h('div', { class: 'card kpi' },
           h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, i.nome), s && h('span', { class: s[1] }, s[0])),
           h('div', { class: 'big' }, fmt(k, ultimo.valores[k])),
-          h('div', { class: 'muted' }, `Meta ${fmt(k, i.meta)} · ${nf(ultimo.pontos[k])} pts` + (ultimo.trava && (k === 'tma' || k === 'prod') ? ' (½ pela trava)' : '')),
-          h('div', { class: 'muted' }, `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`));
+          h('div', { class: 'muted' }, `Meta ${fmt(k, i.meta)} · ${nf(ultimo.pontos[k])} pts` + (ultimo.trava && ultimo.pontos[k] != null && (k === 'tma' || k === 'prod') ? ' (½ pela trava)' : '')),
+          h('div', { class: 'muted' }, k === 'qual' ? `Mês: ${fmt(k, mensal[k])}${ultimo.valores.registros != null ? ` · dia: ${ultimo.valores.registros} registros no IXC / ${ultimo.valores.prod} no OPA` : ''}` : `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`));
       }));
 
       alvo.replaceChildren(topo, bannerFesta(novidades(d)),
         h('div', { class: 'sec' }, 'Resumo'), kpis, h('div', { style: 'margin-top:12px' }, nivelCard), h('div', { class: 'duas', style: 'margin-top:12px' }, sequenciaCard(d.sequencia, ultimo), bonusCard(d.bonusMes)), h('div', { style: 'margin-top:12px' }, missaoCard(d.missao)), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)),
-        ultimo.trava ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `No dia ${dataBR(ultimo.data)} o CSAT ficou abaixo de ${nf(metas.travaCsatMin, 1)}: TMA e Produtividade valeram metade.`) : '',
+        ultimo.trava ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `No dia ${dataBR(ultimo.data)} o CSAT ficou abaixo de ${nf(metas.travaCsatMin, 1)}: o TMA valeu metade.`) : '',
         h('div', { class: 'sec' }, `Indicadores do último dia lançado (${dataBR(ultimo.data)})`), inds,
         h('div', { class: 'sec' }, 'Evolução diária (pontos por dia)'), h('div', { class: 'card' }, grafico(d.evolucao, metas.teto)),
         h('div', { class: 'sec' }, 'Suas avaliações de CSAT'),

@@ -225,12 +225,12 @@
     function lerForm() {
       const notas = {}; for (const k of [1, 2, 3, 4, 5]) notas[k] = el['n' + k].value === '' ? 0 : num(el['n' + k].value);
       const mm = el.min.value === '' ? 0 : num(el.min.value), ss = el.seg.value === '' ? 0 : num(el.seg.value);
-      return { tmaSeg: el.min.value === '' && el.seg.value === '' ? NaN : mm * 60 + ss, notas, fcr: num(el.fcr.value), atend: num(el.atend.value) };
+      return { tmaSeg: el.min.value === '' && el.seg.value === '' ? NaN : mm * 60 + ss, notas, fcr: num(el.fcr.value), atend: num(el.atend.value), registros: num(el.registros.value) };
     }
 
     function previa() {
       const e = lerForm(), c = S.calcular(L.config, e), I = L.config.indicadores;
-      if (!c || !Number.isInteger(e.atend)) {
+      if (!c || !Number.isInteger(e.atend) || e.atend < 1 || !Number.isInteger(e.registros) || e.registros < 0) {
         el.previa.replaceChildren(h('p', { class: 'muted' }, 'Preencha todos os campos para ver a prévia dos pontos.'));
         el.salvar.disabled = true; return;
       }
@@ -239,12 +239,12 @@
       el.previa.replaceChildren(
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', {}, h('div', { class: 'muted' }, 'Pontos do dia'), h('div', { class: 'tot' }, nf(c.total))), h('div', { class: 'muted' }, `CSAT médio ${nf(c.csatMedia, 2)} (${tot} avaliações)`)),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Indicador'), h('th', {}, 'Resultado'), h('th', {}, 'Meta'), h('th', {}, 'Pontos'), h('th', {}, 'Peso'))),
-          h('tbody', {}, S.INDICADORES.map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
+          h('tbody', {}, S.indicadoresDe(L.config).map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
             h('td', {}, nf(c.pontos[k]) + (c.trava && (k === 'tma' || k === 'prod') ? ' ½' : '')), h('td', {}, I[k].peso + '%'))))),
-        c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então TMA e Produtividade valem metade (½).`) || '');
+        c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então o TMA vale metade (½).`) || '');
     }
     const soma5 = n => [1, 2, 3, 4, 5].reduce((s, k) => s + (n[k] || 0), 0);
-    const fmtVal = (k, v) => k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' ? nf(v, 1) + '%' : nf(v, 0);
+    const fmtVal = (k, v) => k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' || k === 'qual' ? nf(v, 1) + '%' : nf(v, 0);
 
     function desenhaForm() {
       const u = L.atendentes.find(a => a.id === L.sel);
@@ -258,8 +258,10 @@
           (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
         h('div', { class: 'sec' }, 'CSAT — quantidade de avaliações por nota'),
         h('div', { class: 'notas' }, [5, 4, 3, 2, 1].map(k => campo('n' + k, 'Nota ' + k, { min: '0', step: '1' }))),
-        h('div', { class: 'sec' }, 'FCR e produtividade'),
-        h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' }), campo('atend', 'Atendimentos (quantidade)', { min: '0', step: '1' })),
+        h('div', { class: 'sec' }, 'FCR'),
+        h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' })),
+        h('div', { class: 'sec' }, 'Qualidade de registro (OPA × IXC)'),
+        h('div', { class: 'grid2' }, campo('atend', 'Volume atendido no OPA', { min: '1', step: '1' }), campo('registros', 'Registros feitos no IXC', { min: '0', step: '1' })),
         (el.previa = h('div', { class: 'prev' })),
         h('div', { class: 'row end' },
           reg ? h('button', { class: 'btn danger', type: 'button', onclick: remover }, 'Excluir lançamento') : null,
@@ -267,7 +269,7 @@
       if (reg) {
         el.min.value = Math.floor(reg.tmaSeg / 60); el.seg.value = Math.round(reg.tmaSeg % 60);
         for (const k of [1, 2, 3, 4, 5]) el['n' + k].value = reg.notas[k];
-        el.fcr.value = reg.fcr; el.atend.value = reg.atend;
+        el.fcr.value = reg.fcr; el.atend.value = reg.atend; el.registros.value = reg.registros != null ? reg.registros : '';
       }
       previa();
     }
@@ -305,6 +307,7 @@
     const vigenteHoje = S.configNaData(versoes, hoje());
     const editando = sel && versoes.find(v => v.from === sel);   // versão escolhida na lista; senão, a que vale hoje
     const atual = (editando || vigenteHoje).config;
+    const KS = S.indicadoresDe(atual);
     const campos = {};
     const frase = h('div', {});
     const somaEl = h('div', { class: 'aviso' });
@@ -315,7 +318,7 @@
 
     const lerConfig = () => {
       const c = { indicadores: {}, travaCsatMin: num(trava.value), teto: num(teto.value) };
-      for (const k of S.INDICADORES) {
+      for (const k of KS) {
         const base = atual.indicadores[k];
         c.indicadores[k] = { ...base, meta: k === 'tma' ? parseMMSS(campos[k].meta.value) : num(campos[k].meta.value), degrau: k === 'tma' ? num(campos[k].degrau.value) * 60 : num(campos[k].degrau.value), pontos: num(campos[k].pontos.value), peso: num(campos[k].peso.value) };
       }
@@ -323,23 +326,23 @@
     };
     function atualiza() {
       const c = lerConfig();
-      const soma = S.INDICADORES.reduce((s, k) => s + (c.indicadores[k].peso || 0), 0);
+      const soma = KS.reduce((s, k) => s + (c.indicadores[k].peso || 0), 0);
       const ok = Math.abs(soma - 100) < 0.001;
       somaEl.className = 'aviso ' + (ok ? 'ok' : 'bad');
       somaEl.textContent = ok ? 'Pesos somam 100%.' : `Os pesos somam ${nf(soma, 1)}%. Ajuste para fechar 100% antes de salvar.`;
       salvar.disabled = !ok;
-      frase.replaceChildren(...S.INDICADORES.map(k => {
+      frase.replaceChildren(...KS.map(k => {
         const i = c.indicadores[k];
         const dg = k === 'tma' ? i.degrau / 60 : i.degrau;   // TMA: degrau em minutos na tela
         const um = dg === 1;
-        const un = k === 'tma' ? (um ? ' minuto' : ' minutos') : k === 'fcr' ? (um ? ' ponto percentual' : ' pontos percentuais') : k === 'csat' ? '' : (um ? ' atendimento' : ' atendimentos');
+        const un = k === 'tma' ? (um ? ' minuto' : ' minutos') : k === 'fcr' || k === 'qual' ? (um ? ' ponto percentual' : ' pontos percentuais') : k === 'csat' ? '' : (um ? ' atendimento' : ' atendimentos');
         const dir = i.menorMelhor ? 'abaixo' : 'acima';
         const pts = String(i.pontos).replace('.', ',') + (i.pontos === 1 ? ' ponto' : ' pontos');
         return h('p', { class: 'muted', style: 'margin:3px 0' }, `${i.nome}: cada ${nf(dg, 2).replace(/,?0+$/, '')}${un} ${dir} da meta vale +${pts} (e o contrário tira o mesmo).`);
       }));
     }
     const input = (k, f, val, attrs) => (campos[k][f] = h('input', { type: attrs && attrs.type || 'number', step: 'any', min: '0', value: val, oninput: atualiza, 'aria-label': `${atual.indicadores[k].nome} ${f}`, ...attrs }));
-    const linhas = S.INDICADORES.map(k => {
+    const linhas = KS.map(k => {
       const i = atual.indicadores[k]; campos[k] = {};
       return h('tr', {}, h('td', {}, h('b', {}, i.nome), h('div', { class: 'muted' }, k === 'tma' ? 'menor é melhor · meta em mm:ss' : i.unidade)),
         h('td', {}, input(k, 'meta', k === 'tma' ? fmtMMSS(i.meta) : i.meta, k === 'tma' ? { type: 'text' } : {})),
@@ -369,7 +372,7 @@ Salvar mesmo assim?`)) return;
       h('div', { class: 'grid2' },
         h('label', { class: 'f' }, 'CSAT mínimo da trava de qualidade', trava), h('label', { class: 'f' }, 'Teto de pontos por indicador', teto),
         h('label', { class: 'f' }, 'Vale a partir de', vigencia)),
-      h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, TMA e Produtividade valem metade. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
+      h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, o TMA vale metade. Qualidade de registro = registros feitos no IXC ÷ volume atendido no OPA. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
       msg, h('div', { class: 'row end' }, salvar),
       h('div', { class: 'sec' }, 'Versões de metas'),
       h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Cada versão vale da sua data até a data da próxima. Para corrigir, clique em Editar, ajuste e salve com a mesma data. A que está marcada como “vale hoje” é a que o painel usa agora.'),
@@ -377,7 +380,7 @@ Salvar mesmo assim?`)) return;
         const i = v.config.indicadores, tag = v.from === vigenteHoje.from ? ' · vale hoje' : v.from > hoje() ? ' · futura' : '';
         return h('div', { class: 'row', style: 'align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)' },
           h('div', { style: 'flex:1;min-width:200px' }, h('b', {}, 'desde ' + v.from.split('-').reverse().join('/')), h('span', { class: 'muted' }, tag),
-            h('div', { class: 'muted' }, `CSAT ${nf(i.csat.meta, 1)} · FCR ${nf(i.fcr.meta, 0)}% · TMA ${fmtMMSS(i.tma.meta)} · Prod. ${nf(i.prod.meta, 0)}`)),
+            h('div', { class: 'muted' }, `CSAT ${nf(i.csat.meta, 1)} · FCR ${nf(i.fcr.meta, 0)}% · ${i.qual ? `Qualid. ${nf(i.qual.meta, 0)}%` : `Prod. ${nf(i.prod.meta, 0)}`} · TMA ${fmtMMSS(i.tma.meta)}`)),
           h('button', { class: 'btn', type: 'button', 'aria-pressed': String(!!editando && editando.from === v.from), onclick: () => abaMetas(root, v.from) }, 'Editar'),
           versoes.length > 1 ? h('button', { class: 'link-excluir', type: 'button', onclick: async () => {
             if (!confirm('Excluir as metas “desde ' + v.from.split('-').reverse().join('/') + '”?\n\nOs dias já lançados mantêm os pontos que já foram calculados.')) return;

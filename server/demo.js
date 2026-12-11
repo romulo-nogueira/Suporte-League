@@ -40,7 +40,7 @@ async function carregarDemo(store) {
     await store.lancar(dias[di], ids[i], {
       tmaSeg: 300 + (i * 37) % 200 + n * 10,
       notas: { 5: 6 + (i % 7) + n, 4: 4 + n % 3, 3: n % 2, 2: 0, 1: i === 5 && n === 4 ? 2 : 0 },
-      fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di,
+      fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di, registros: Math.round((40 + (i % 9) * 3 + di) * (0.88 + ((i * 7 + n) % 12) / 100)),
     });
   }
   for (let k = 0; k < RECADOS.length; k++) await store.criarComentario(await store.userById(ids[k * 3]), RECADOS[k]);

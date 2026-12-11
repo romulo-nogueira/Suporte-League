@@ -5,7 +5,7 @@
  *   bonus    _id = id · userId · data · pontos · tipo ('elogio' | 'outro') · motivo · criadoEm
  *   missoes  _id = id · titulo · descricao · bonus · inicio · fim · status · bonusIds · criadoEm (missões extras do administrador)
  *   comentarios  _id = id · userId · texto · destaque · criadoEm (mural do time)
- *   entries  _id = "YYYY-MM-DD|userId" · data · userId · tmaSeg · notas · fcr · atend · pontos · total ...
+ *   entries  _id = "YYYY-MM-DD|userId" · data · userId · tmaSeg · notas · fcr · atend (volume OPA) · registros (IXC) · pontos · total ...
  * Índices: users.usuario (único), entries.data, entries.(userId, data). */
 
 const SEM_ID = { projection: { _id: 0 } };

@@ -31,6 +31,6 @@ const hoje = new Date(), dias = [];
 for (let d = new Date(hoje); dias.length < 16; d.setDate(d.getDate() - 1)) if (d.getDay() % 6) dias.unshift(d.toISOString().slice(0, 10));
 dias.forEach((data, di) => ids.forEach((id, i) => {
   const n = (di * 7 + i * 13) % 5;
-  call('PUT', '/admin/lancamentos', { data, userId: id, tmaSeg: 300 + (i * 37) % 200 + n * 10, notas: { 5: 6 + (i % 7) + n, 4: 4 + n % 3, 3: n % 2, 2: 0, 1: i === 5 && n === 4 ? 2 : 0 }, fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di }).catch(e => console.error(e.message));
+  call('PUT', '/admin/lancamentos', { data, userId: id, tmaSeg: 300 + (i * 37) % 200 + n * 10, notas: { 5: 6 + (i % 7) + n, 4: 4 + n % 3, 3: n % 2, 2: 0, 1: i === 5 && n === 4 ? 2 : 0 }, fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di, registros: Math.round((40 + (i % 9) * 3 + di) * (0.88 + ((i * 7 + n) % 12) / 100)) }).catch(e => console.error(e.message));
 }));
 console.log('Demonstração carregada: atendentes ' + time.map(t => t[1]).join(', ') + ' (senha ' + senhaDemo + ').');

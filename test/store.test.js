@@ -44,11 +44,14 @@ async function cenarios(nome, driver) {
   assert.ok(!('hash' in ed.user) && !('salt' in ed.user), t('não expõe hash'));
 
   // lançamentos
-  const dado = { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55 };
+  const dado = { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55, registros: 53 };
   const l = await s.lancar('2026-12-08', ana.id, dado);
   assert.ok(l.entrada && l.entrada.total > 0 && l.entrada.csatMedia === 4.6, t('lança e calcula'));
   assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, notas: {} })).erro, t('exige avaliações'));
   assert.ok((await s.lancar('2026-12-08', 'inexistente', dado)).erro, t('atendente inexistente'));
+  assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, registros: undefined })).erro, t('exige registros do IXC'));
+  assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, atend: 0 })).erro, t('exige volume do OPA'));
+  assert.strictEqual(l.entrada.registros, 53, t('grava os registros'));
   await s.lancar('2026-12-08', ana.id, { ...dado, atend: 60 });
   assert.strictEqual((await s.entradas({ data: '2026-12-08' })).length, 1, t('mesmo dia substitui'));
   await s.lancar('2026-12-09', ana.id, dado);
