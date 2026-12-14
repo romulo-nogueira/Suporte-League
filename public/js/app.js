@@ -164,6 +164,7 @@
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
     const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
+    const apel = h('input', { type: 'text', maxlength: '24', value: user.apelidoPedido || '', placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
@@ -175,6 +176,7 @@
     async function salvar() {
       msg.textContent = '';
       const dados = { avatar: { emoji: P.emoji, cor: P.cor } };
+      if (user.papel === 'atendente' && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
       if (atual.value || nova.value || repete.value) {
         if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
         if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
@@ -191,7 +193,10 @@
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
         h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
         h('div', { class: 'm-body' },
-          h('div', { class: 'sec', style: 'margin-top:0' }, 'Avatar'),
+          user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
+            h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
+            h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'É o que aparece para o time no ranking. A supervisão aprova antes de valer.')) : '',
+          h('div', { class: 'sec', style: user.papel === 'atendente' ? '' : 'margin-top:0' }, 'Avatar'),
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
           h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
@@ -252,7 +257,7 @@
       const reg = L.lanc.get(u.id);
       const campo = (id, rotulo, attrs) => { el[id] = h('input', { type: 'number', inputmode: 'decimal', oninput: previa, ...attrs }); return h('label', { class: 'f' }, rotulo, el[id]); };
       el.form.replaceChildren(
-        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.apelido ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
+        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.exibicao !== u.nome ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
         h('div', { class: 'sec' }, 'TMA (tempo médio de atendimento)'),
         h('div', { class: 'mmss' }, (el.min = h('input', { type: 'number', min: '0', inputmode: 'numeric', 'aria-label': 'Minutos', oninput: previa })), h('span', { class: 'muted' }, 'min'),
           (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
@@ -438,7 +443,7 @@ Salvar mesmo assim?`)) return;
   /* ----- aba 3: atendentes ----- */
   // avatares com energia de liga: heróis, games, troféus e poder (só emojis de um caractere, para não quebrar no limite de 2 do servidor)
   /** Como a supervisão identifica alguém: apelido (nome completo). */
-  const rotulo = u => (u.apelido ? `${u.apelido} (${u.nome})` : u.nome);
+  const rotulo = u => (u.exibicao !== u.nome ? `${u.exibicao} (${u.nome})` : u.nome);
   const EMOJIS = ['🦸', '🦹', '🧙', '🥷', '🧛', '🧝', '🤖', '👽', '👾',
     '🎮', '⚔️', '🛡️', '🏹', '👑', '🏆', '🥇', '💎',
     '⚡', '🔥', '🚀', '💥', '🌟', '☄️',
@@ -453,7 +458,7 @@ Salvar mesmo assim?`)) return;
     function desenhaLista() {
       f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { A.sel = null; desenhaForm(); desenhaLista(); } }, '+ Novo atendente'),
         ...A.lista.map(a => h('button', { type: 'button', 'aria-current': String(a.id === A.sel), onclick: () => { A.sel = a.id; desenhaForm(); desenhaLista(); } },
-          avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.apelido ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
+          avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.exibicao !== a.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), a.apelidoPedido ? h('span', { class: 'tag', title: 'Apelido aguardando aprovação' }, '⏳ apelido') : null, a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
     }
     function desenhaAvatar() {
       f.prev.replaceChildren(avatar({ nome: f.apelido.value.trim() || f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
@@ -471,11 +476,13 @@ Salvar mesmo assim?`)) return;
       f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
       f.form.replaceChildren(
         h('h3', { style: 'margin-bottom:12px' }, u ? 'Editar atendente' : 'Novo atendente'),
-        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome completo (só a supervisão vê)', f.nome), h('label', { class: 'f' }, 'Apelido (aparece no ranking e no painel)', f.apelido)),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome completo (só a supervisão vê)', f.nome), h('label', { class: 'f' }, 'Apelido (aparece no ranking e no painel)', f.apelido, h('span', { class: 'muted' }, 'Deixe em branco para a pessoa escolher.'))),
         h('div', { class: 'grid2', style: 'margin-top:10px' }, h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
-        u && !u.apelido ? h('p', { class: 'muted', style: 'margin:6px 0 0' }, 'Sem apelido: o painel mostra o nome completo. Preencha para trocar.') : '',
-        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: novaSenha }, '🔑 Gerar nova senha temporária'),
-          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso.'))
+        u && u.apelidoPedido ? h('div', { class: 'aviso', style: 'margin-top:10px' }, h('b', {}, 'Apelido sugerido pela pessoa: ' + u.apelidoPedido), h('div', { class: 'row', style: 'margin-top:8px' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => moderar('aprovar') }, '✔ Aprovar'), h('button', { class: 'btn danger', type: 'button', onclick: () => moderar('recusar') }, '✖ Recusar'))) : '',
+        u && !u.apelido ? h('p', { class: 'muted', style: 'margin:6px 0 0' }, u.semApelido ? 'Sem apelido: o painel mostra "Novo jogador" até a pessoa escolher e você aprovar.' : 'Sem apelido: o painel mostra o nome completo. Preencha para trocar.') : '',
+        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(false) }, '🔑 Gerar nova senha temporária'), h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(true) }, '↩ Voltar à senha padrão'),
+          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso, diferente das que já usou.'))
           : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
         h('div', { class: 'sec' }, 'Avatar'),
         h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
@@ -494,10 +501,20 @@ Salvar mesmo assim?`)) return;
         h('div', { class: 'row' }, copiar, h('button', { class: 'btn', type: 'button', onclick: () => caixa.remove() }, 'Já anotei')));
       f.form.prepend(caixa);
     }
-    async function novaSenha() {
+    async function novaSenha(padrao) {
       const u = A.lista.find(a => a.id === A.sel);
-      if (!u || !confirm('Gerar uma nova senha temporária para ' + rotulo(u) + '?\n\nA senha atual deixa de valer e ' + u.exibicao.split(' ')[0] + ' será desconectado(a).')) return;
-      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha'); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      if (!u) return;
+      let corpo = {};
+      if (padrao) {
+        const sp = prompt('Senha padrão para ' + rotulo(u) + ' (mínimo 8 caracteres).\nA pessoa será obrigada a trocá-la no próximo acesso:');
+        if (sp == null) return;
+        corpo = { senha: sp };
+      } else if (!confirm('Gerar uma nova senha temporária para ' + rotulo(u) + '?\n\nA senha atual deixa de valer e ' + u.exibicao.split(' ')[0] + ' será desconectado(a).')) return;
+      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha', corpo); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      catch (e) { f.msg.textContent = e.message; }
+    }
+    async function moderar(acao) {
+      try { await api('POST', `/admin/atendentes/${A.sel}/apelido`, { acao }); toast(acao === 'aprovar' ? 'Apelido aprovado.' : 'Apelido recusado: a pessoa pode sugerir outro.'); await carregar(); desenhaLista(); desenhaForm(); }
       catch (e) { f.msg.textContent = e.message; }
     }
     async function excluir() {
@@ -550,8 +567,35 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
         abaAtendentes(root);
       } catch (e) { toast(e.message); }
     }
+    f.lote = h('div');
+    async function cadastrarLote() {
+      const texto = h('textarea', { rows: '7', placeholder: 'Um por linha:\nAna Souza\nJoão Pedro Lopes\nMaria Clara; maria.clara   (login opcional)', style: 'width:100%' });
+      const senha = h('input', { type: 'text', autocomplete: 'off', placeholder: 'mínimo 8 caracteres' });
+      const saida = h('div');
+      const criar = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        criar.disabled = true; saida.replaceChildren();
+        try {
+          const r = await api('POST', '/admin/atendentes/lote', { texto: texto.value, senha: senha.value });
+          const lista = r.criados.map(c => `${c.nome}\t${c.usuario}`).join('\n');
+          saida.replaceChildren(
+            h('div', { class: 'senha-temp', role: 'status' }, h('b', {}, `${r.criados.length} atendente(s) criado(s)`),
+              h('p', { class: 'muted', style: 'margin:6px 0' }, 'Todos entram com a senha padrão que você digitou e são obrigados a trocá-la no primeiro acesso. Depois escolhem o apelido, que você aprova aqui. Esta lista não aparece de novo.'),
+              h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Nome'), h('th', {}, 'Usuário (login)'))), h('tbody', {}, r.criados.map(c => h('tr', {}, h('td', {}, c.nome), h('td', {}, c.usuario))))),
+              h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', onclick: () => navigator.clipboard.writeText(lista).then(() => toast('Lista copiada.'), () => toast('Não consegui copiar.')) }, '📋 Copiar lista'))),
+            r.erros.length ? h('div', { class: 'aviso bad' }, h('b', {}, 'Não criados:'), ...r.erros.map(e => h('div', {}, `Linha ${e.linha} (${e.texto}): ${e.erro}`))) : '');
+          await carregar(); desenhaLista();
+        } catch (e) { saida.replaceChildren(h('p', { class: 'err' }, e.message)); }
+        criar.disabled = false;
+      } }, 'Criar atendentes');
+      f.lote.replaceChildren(h('div', { class: 'card', style: 'margin-bottom:12px' }, h('b', {}, 'Cadastro em lote'),
+        h('p', { class: 'muted', style: 'margin:4px 0 8px' }, 'Cole os nomes completos, um por linha. O login é gerado a partir do nome (ex.: ana.souza). O apelido fica em branco: cada pessoa escolhe o seu e você aprova.'),
+        h('label', { class: 'f' }, 'Nomes', texto), h('label', { class: 'f', style: 'margin-top:8px;max-width:320px' }, 'Senha padrão (igual para todos)', senha),
+        h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', onclick: () => f.lote.replaceChildren() }, 'Fechar'), criar), saida));
+      texto.focus();
+    }
+    f.btnLote = h('button', { class: 'btn', type: 'button', onclick: cadastrarLote }, '📋 Cadastro em lote');
     f.btnLimpar = h('button', { class: 'btn danger', type: 'button', onclick: limparTudo }, '🗑️ Limpar todos os atendentes');
-    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnDemo, f.btnLimpar, f.demo), h('div', { class: 'split' }, f.lista, f.form));
+    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnLote, f.btnDemo, f.btnLimpar, f.demo), f.lote, h('div', { class: 'split' }, f.lista, f.form));
     desenhaLista(); desenhaForm();
   }
 

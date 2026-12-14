@@ -3,7 +3,9 @@
 Acompanhamento diário e ranking (gamificação) para o time de atendimento.
 
 - **Admin:** modal com lançamento de resultados, metas e regras, bônus manuais e cadastro de atendentes.
-- **Apelido:** ao cadastrar o atendente, o admin informa o nome completo (só a supervisão vê) e um **apelido** (2 a 24 caracteres, único no time). O ranking, o mural e a área individual mostram só o apelido. Cadastros antigos, sem apelido, continuam aparecendo pelo nome até o admin preencher.
+- **Cadastro em lote:** na aba *Atendentes*, o admin cola os nomes completos (um por linha, login opcional após `;`) e define uma **senha padrão**. Todos entram com ela, são obrigados a trocá-la no primeiro acesso e ficam sem apelido. A senha padrão é digitada na hora e nunca fica no código.
+- **Apelido com moderação:** cada pessoa escolhe o próprio apelido (2 a 24 caracteres, único no time) na área individual. Ele só aparece para o time depois que o admin **aprova** (ou recusa) na aba *Atendentes*; o admin também pode editar ou tirar o apelido a qualquer momento. Enquanto não há apelido aprovado, o painel mostra "Novo jogador", nunca o nome completo. Cadastros antigos, sem apelido, continuam pelo nome.
+- **Senhas:** o admin pode **gerar uma senha temporária** ou **voltar à senha padrão** de qualquer pessoa. Depois de um reset a pessoa é obrigada a criar uma senha própria, **diferente da atual e das últimas 5 que já usou** (guardamos só o hash).
 - **Atendente:** área individual (pontos, indicadores, evolução, notas do CSAT, nível, posição).
 - **Mural do time:** atendentes e administrador deixam recados curtos (140 caracteres, até 5 por dia por atendente); o administrador destaca (fixa no ranking) e apaga qualquer um.
 - **Painel de ranking:** é a página inicial (`/`), aberta a quem tiver o link, só nome e pontos; o ranking (pódio, lista e esteira de ontem) fica no alto e os cartões (mural, missões, evoluções) logo abaixo. O botão **Minha área** (no alto) leva ao login (`/area`): o sistema reconhece administrador (Painel de controle) e atendente (área individual).

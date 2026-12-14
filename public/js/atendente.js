@@ -127,6 +127,21 @@
     }
     const conta = (v, d = 1, atraso = 200) => F.contador(v, x => nf(x, d), atraso);
 
+    /** Sem apelido aprovado: a pessoa escolhe o dela (o admin aprova); até lá o painel mostra "Novo jogador". */
+    function apelidoCard() {
+      if (user.apelido) return user.apelidoPedido ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `Seu pedido de apelido “${user.apelidoPedido}” está aguardando a aprovação da supervisão.`) : '';
+      if (user.apelidoPedido) return h('div', { class: 'aviso', style: 'margin-top:12px' }, `⏳ Seu apelido “${user.apelidoPedido}” está aguardando a aprovação da supervisão. Até lá você aparece como “${user.exibicao}”.`);
+      const campo = h('input', { type: 'text', maxlength: '24', placeholder: 'Ex.: Thigas', 'aria-label': 'Apelido' }), msg = h('p', { class: 'err', role: 'alert' });
+      const enviar = async () => {
+        msg.textContent = '';
+        try { const r = await api('PUT', '/meu-perfil', { apelido: campo.value }); Object.assign(user, r.user); carrega(); }
+        catch (e) { msg.textContent = e.message; }
+      };
+      return h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, '🎮 Escolha seu apelido'),
+        h('p', { class: 'muted', style: 'margin:4px 0 8px' }, 'É o nome que o time vai ver no ranking. A supervisão aprova antes de valer.'),
+        h('div', { class: 'row' }, campo, h('button', { class: 'btn primary', type: 'button', onclick: enviar }, 'Enviar')), msg);
+    }
+
     function desenha(d) {
       const { metas, ultimo, mensal } = d, I = metas.indicadores, N = d.nivel;
       const progresso = N.proximo ? Math.min(100, (d.pontosMes - N.atual.min) / (N.proximo.min - N.atual.min) * 100) : 100;
@@ -147,7 +162,7 @@
         h('div', { class: 'row muted', style: 'justify-content:space-between;font-size:12px' }, d.niveis.map(n => h('span', {}, `${n.nome} ${n.min}`))));
 
       if (!ultimo) {
-        alvo.replaceChildren(topo, h('div', { class: 'card', style: 'margin-top:14px' }, h('b', {}, 'Ainda sem resultados em ' + mes.split('-').reverse().join('/') + '.'), h('p', { class: 'muted' }, 'Quando o primeiro dia for lançado, seus pontos e indicadores aparecem aqui.')), nivelCard, conquistasGrid(d.conquistas));
+        alvo.replaceChildren(topo, apelidoCard(), h('div', { class: 'card', style: 'margin-top:14px' }, h('b', {}, 'Ainda sem resultados em ' + mes.split('-').reverse().join('/') + '.'), h('p', { class: 'muted' }, 'Quando o primeiro dia for lançado, seus pontos e indicadores aparecem aqui.')), nivelCard, conquistasGrid(d.conquistas));
         return;
       }
 
@@ -167,7 +182,7 @@
           h('div', { class: 'muted' }, k === 'qual' ? `Mês: ${fmt(k, mensal[k])}${ultimo.valores.registros != null ? ` · dia: ${ultimo.valores.registros} registros no IXC / ${ultimo.valores.prod} no OPA` : ''}` : `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`));
       }));
 
-      alvo.replaceChildren(topo, bannerFesta(novidades(d)),
+      alvo.replaceChildren(topo, apelidoCard(), bannerFesta(novidades(d)),
         h('div', { class: 'sec' }, 'Resumo'), kpis, h('div', { style: 'margin-top:12px' }, nivelCard), h('div', { class: 'duas', style: 'margin-top:12px' }, sequenciaCard(d.sequencia, ultimo), bonusCard(d.bonusMes)), h('div', { style: 'margin-top:12px' }, missaoCard(d.missao)), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)),
         ultimo.trava ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `No dia ${dataBR(ultimo.data)} o CSAT ficou abaixo de ${nf(metas.travaCsatMin, 1)}: o TMA valeu metade.`) : '',
         h('div', { class: 'sec' }, `Indicadores do último dia lançado (${dataBR(ultimo.data)})`), inds,

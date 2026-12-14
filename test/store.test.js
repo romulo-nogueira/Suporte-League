@@ -44,14 +44,16 @@ async function cenarios(nome, driver) {
   assert.ok(!('hash' in ed.user) && !('salt' in ed.user), t('não expõe hash'));
 
   // apelido: é o que aparece no painel; o nome completo fica com a supervisão
-  assert.ok((await s.criarUsuario({ nome: 'Sem Apelido', usuario: 'semap', senha: 'abc12345' })).erro, t('atendente novo exige apelido'));
+  const sem = (await s.criarUsuario({ nome: 'Sem Apelido', usuario: 'semap', senha: 'abc12345' })).user;
+  assert.ok(sem && sem.apelido === '' && sem.semApelido && sem.exibicao === 'Novo jogador', t('sem apelido: o painel mostra "Novo jogador", nunca o nome real'));
+  await s.excluirAtendente(sem.id);
   assert.ok((await s.criarUsuario({ nome: 'Outro', apelido: 'ap-ana', usuario: 'outro1' })).erro, t('apelido repetido (sem diferenciar maiúsculas) é recusado'));
   assert.ok((await s.criarUsuario({ nome: 'Outro', apelido: 'A', usuario: 'outro2' })).erro, t('apelido curto demais'));
   assert.strictEqual(ana.exibicao, 'Ap-ana', t('exibição = apelido'));
   assert.strictEqual(ana.nome, 'Ana Souza', t('nome completo continua guardado'));
   const velho = (await s.criarUsuario({ nome: 'Cadastro Antigo', apelido: 'Temp', usuario: 'velho' })).user;
   const ed2 = await s.atualizarAtendente(velho.id, { nome: 'Cadastro Antigo', apelido: '', usuario: 'velho' });
-  assert.strictEqual(ed2.user.exibicao, 'Cadastro Antigo', t('sem apelido, o painel usa o nome'));
+  assert.strictEqual(ed2.user.exibicao, 'Novo jogador', t('admin tirou o apelido (moderação): não volta o nome real'));
   await s.excluirAtendente(velho.id);
 
   // lançamentos

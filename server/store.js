@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const Scoring = require('../public/js/scoring.js');
 
 const AVATAR_ANIMAL = { '🦊': '🦸', '🐼': '🥷', '🦁': '👑', '🐙': '🤖', '🦄': '🤩', '🐬': '💎', '🐯': '⚔️', '🐻': '💪', '🦉': '🧙', '🐺': '🧛', '🦋': '☄️', '🐢': '🛡️', '🐳': '🏆', '🦅': '🚀', '🐰': '😎', '🦈': '🥊', '🐝': '⚡', '🦖': '👾', '🦜': '🎸', '🐧': '🎧', '🐸': '🎮' };
-const APELIDO_MAX = 24;
+const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -76,8 +76,8 @@ class Store {
 
   /* ----- usuários ----- */
   /** Nome exibido no painel, no ranking e no mural: o apelido (se houver) ou, para cadastros antigos, o nome. */
-  exibicao(u) { return u.apelido || u.nome; }
-  publico(u) { return { id: u.id, nome: u.nome, apelido: u.apelido || '', exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
+  exibicao(u) { return u.apelido || (u.semApelido ? SEM_APELIDO : u.nome); }
+  publico(u) { return { id: u.id, nome: u.nome, apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -99,15 +99,33 @@ class Store {
     const apelido = String(d.apelido || '').replace(/\s+/g, ' ').trim();
     if (!nome) return 'Informe o nome.';
     if (apelido && (Array.from(apelido).length < 2 || Array.from(apelido).length > APELIDO_MAX)) return `O apelido deve ter de 2 a ${APELIDO_MAX} caracteres.`;
-    if (!apelido && papel === 'atendente' && !atual) return 'Informe o apelido (é ele que aparece no painel).';
     if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return 'Usuário: 3 a 30 caracteres (letras minúsculas, números, ponto, hífen ou _).';
     const outro = await this.d.userByUsuario(usuario);
     if (outro && (!atual || outro.id !== atual.id)) return 'Este usuário já existe.';
-    const exibido = (apelido || nome).toLowerCase();
-    if ((await this.d.listUsers()).some(x => (!atual || x.id !== atual.id) && this.exibicao(x).toLowerCase() === exibido)) return 'Já existe alguém com este apelido no time. Escolha outro.';
+    if (apelido && await this._apelidoEmUso(apelido, atual && atual.id)) return 'Já existe alguém com este apelido no time. Escolha outro.';
     if (!atual && String(d.senha || '').length < SENHA_MIN[papel]) return msgSenha(papel);
     if (atual && d.senha && String(d.senha).length < SENHA_MIN[papel]) return msgSenha(papel).replace('A senha', 'A nova senha');
     return { nome, apelido, usuario };
+  }
+  /** O apelido (ou o nome, para cadastros antigos) já aparece para outra pessoa, ou está pedido por ela? */
+  async _apelidoEmUso(apelido, exceto) {
+    const q = apelido.toLowerCase();
+    return (await this.d.listUsers()).some(x => x.id !== exceto && [this.exibicao(x), x.apelidoPedido || ''].some(n => n.toLowerCase() === q));
+  }
+  /** Valida um apelido digitado (pela pessoa ou pelo admin): texto limpo ou { erro }. */
+  _apelidoValido(txt) {
+    const a = String(txt || '').replace(/\s+/g, ' ').trim(), n = Array.from(a).length;
+    if (n < 2 || n > APELIDO_MAX) return { erro: `O apelido deve ter de 2 a ${APELIDO_MAX} caracteres.` };
+    return { apelido: a };
+  }
+  /** Troca de credencial guardando as senhas anteriores (só o hash): a pessoa não pode voltar a nenhuma delas. */
+  _novaSenha(u, senha) {
+    const antigas = [{ salt: u.salt, hash: u.hash }, ...(u.anteriores || [])].filter(x => x.salt && x.hash).slice(0, HISTORICO_SENHAS);
+    return { ...hashSenha(senha), anteriores: antigas };
+  }
+  async _senhaJaUsada(senha, u) {
+    for (const h of [{ salt: u.salt, hash: u.hash }, ...(u.anteriores || [])]) if (await confereSenhaAsync(senha, h)) return true;
+    return false;
   }
   _avatar(a) {
     const cor = /^#[0-9a-fA-F]{6}$/.test(a && a.cor) ? a.cor : '#2F6FDE';
@@ -125,17 +143,57 @@ class Store {
     if (temp) d = { ...d, senha: temp };
     const v = await this._validarUser(d, null, papel);
     if (typeof v === 'string') return { erro: v };
-    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), ...(temp ? { trocarSenha: true } : {}), criadoEm: new Date().toISOString() };
+    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), ...(temp ? { trocarSenha: true } : {}), ...(papel === 'atendente' && !v.apelido ? { semApelido: true } : {}), criadoEm: new Date().toISOString() };
     const e = await this._gravarUser(u);
     return e ? { erro: e } : { user: this.publico(u), ...(temp ? { senhaTemporaria: temp } : {}) };
   }
   /** O administrador gera outra senha temporária (esqueceu a senha, por exemplo); a pessoa troca no próximo acesso. */
-  async redefinirSenha(id) {
+  async redefinirSenha(id, senhaPadrao) {
     const u = await this.userById(id);
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
-    const temp = gerarSenhaTemp();
-    await this._gravarUser({ ...u, ...hashSenha(temp), trocarSenha: true });
+    if (senhaPadrao != null && String(senhaPadrao).length < SENHA_MIN.atendente) return { erro: msgSenha('atendente') };
+    const temp = senhaPadrao != null ? String(senhaPadrao) : gerarSenhaTemp();
+    await this._gravarUser({ ...u, ...this._novaSenha(u, temp), trocarSenha: true });
     return { senhaTemporaria: temp };
+  }
+  /** Cadastro em lote: uma pessoa por linha, "Nome completo" ou "Nome completo; usuário". Todas entram com a mesma senha padrão,
+   *  sem apelido (cada uma escolhe o seu e o admin aprova) e são obrigadas a trocar a senha no primeiro acesso. */
+  async criarEmLote(texto, senhaPadrao) {
+    if (String(senhaPadrao || '').length < SENHA_MIN.atendente) return { erro: msgSenha('atendente').replace('A senha', 'A senha padrão') };
+    const linhas = String(texto || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (!linhas.length) return { erro: 'Cole ao menos um nome.' };
+    if (linhas.length > 200) return { erro: 'No máximo 200 pessoas por vez.' };
+    const usados = new Set((await this.d.listUsers()).map(u => u.usuario)), criados = [], erros = [];
+    const base = nome => {
+      const p = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean);
+      let b = p.length > 1 ? p[0] + '.' + p[p.length - 1] : (p[0] || '');
+      while (b.length < 3) b += 'x';
+      return b.slice(0, 26);
+    };
+    for (const [i, linha] of linhas.entries()) {
+      const [nomeBruto, loginBruto] = linha.split(';').map(x => x.trim());
+      const nome = String(nomeBruto || '').slice(0, 60);
+      let usuario = String(loginBruto || '').toLowerCase();
+      if (!usuario) { usuario = base(nome); for (let n = 2; usados.has(usuario); n++) usuario = base(nome).slice(0, 26) + n; }
+      if (usados.has(usuario)) { erros.push({ linha: i + 1, texto: linha, erro: 'Este usuário já existe.' }); continue; }
+      const r = await this.criarUsuario({ nome, usuario, senha: senhaPadrao, avatar: { emoji: '', cor: ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'][i % 8] } });
+      if (r.erro) { erros.push({ linha: i + 1, texto: linha, erro: r.erro }); continue; }
+      const u = await this.userById(r.user.id);
+      await this._gravarUser({ ...u, trocarSenha: true });
+      usados.add(usuario); criados.push({ nome, usuario });
+    }
+    return { criados, erros };
+  }
+  /** Moderação do apelido pedido pela pessoa: aprova (passa a valer no painel) ou recusa (ela pede outro). */
+  async moderarApelido(id, acao) {
+    const u = await this.userById(id);
+    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
+    if (!u.apelidoPedido) return { erro: 'Esta pessoa não tem apelido aguardando aprovação.' };
+    const novo = { ...u }; delete novo.apelidoPedido;
+    if (acao === 'aprovar') { novo.apelido = u.apelidoPedido; delete novo.semApelido; }
+    else if (acao !== 'recusar') return { erro: 'Ação inválida.' };
+    await this._gravarUser(novo);
+    return { user: this.publico(novo) };
   }
   /** Exclusão definitiva de um atendente, com os lançamentos e bônus dele. Nunca apaga administrador. */
   async excluirAtendente(id) {
@@ -164,7 +222,9 @@ class Store {
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
     const v = await this._validarUser(d, u);
     if (typeof v === 'string') return { erro: v };
-    const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? { ...hashSenha(d.senha), trocarSenha: true } : {}) };
+    const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? { ...this._novaSenha(u, d.senha), trocarSenha: true } : {}) };
+    if (v.apelido) { delete novo.semApelido; if ((u.apelidoPedido || '').toLowerCase() === v.apelido.toLowerCase()) delete novo.apelidoPedido; }
+    else if (u.apelido || u.semApelido) { novo.apelido = ''; novo.semApelido = true; }   // moderação: tirar o apelido não devolve o nome real ao painel
     const e = await this._gravarUser(novo);
     return e ? { erro: e } : { user: this.publico(novo) };
   }
@@ -176,11 +236,21 @@ class Store {
     if (!u) return { erro: 'Usuário não encontrado.' };
     const novo = { ...u };
     if (d.avatar) novo.avatar = this._avatar(d.avatar);
+    if (d.apelido !== undefined && u.papel === 'atendente') {   // a pessoa escolhe; só vale depois que o admin aprova
+      if (!String(d.apelido).trim()) delete novo.apelidoPedido;
+      else {
+        const v = this._apelidoValido(d.apelido);
+        if (v.erro) return { erro: v.erro };
+        if (v.apelido.toLowerCase() === (u.apelido || '').toLowerCase()) delete novo.apelidoPedido;
+        else if (await this._apelidoEmUso(v.apelido, u.id)) return { erro: 'Este apelido já está em uso (ou aguardando aprovação). Escolha outro.' };
+        else novo.apelidoPedido = v.apelido;
+      }
+    }
     if (d.novaSenha) {
       if (!await confereSenhaAsync(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
       if (String(d.novaSenha).length < SENHA_MIN[u.papel]) return { erro: msgSenha(u.papel).replace('A senha', 'A nova senha') };
-      if (String(d.novaSenha) === String(d.senhaAtual)) return { erro: 'A nova senha precisa ser diferente da atual.' };
-      Object.assign(novo, hashSenha(String(d.novaSenha)));
+      if (String(d.novaSenha) === String(d.senhaAtual) || await this._senhaJaUsada(String(d.novaSenha), u)) return { erro: 'A nova senha precisa ser diferente da atual e das senhas que você já usou.' };
+      Object.assign(novo, this._novaSenha(u, String(d.novaSenha)));
       delete novo.trocarSenha;
     }
     const e = await this._gravarUser(novo);

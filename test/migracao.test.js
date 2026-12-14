@@ -67,3 +67,44 @@ const Scoring = require('../public/js/scoring.js');
   fs.rmSync(dir, { recursive: true });
   console.log('limpeza: ok');
 })().catch(e => { console.error(e); process.exit(1); });
+
+/* Cadastro em lote, apelido com aprovação do admin e histórico de senhas. */
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lote-'));
+  const s = await Store.comDriver(new JsonDriver(dir));
+  assert.ok((await s.criarEmLote('Ana Souza', 'curta')).erro, 'senha padrão curta é recusada');
+  const r = await s.criarEmLote('Ana Souza\nJoão Pedro Lopes; jpedro\nAna Souza\n\nZé', 'Padrao#2026');
+  assert.deepStrictEqual(r.criados.map(c => c.usuario), ['ana.souza', 'jpedro', 'ana.souza2', 'zex'], 'logins gerados do nome, sem repetir');
+  assert.strictEqual(r.erros.length, 0);
+  const ana = await s.userByLogin('ana.souza');
+  assert.ok(ana.trocarSenha && ana.semApelido && !ana.apelido, 'entra com troca obrigatória e sem apelido');
+  assert.ok(await require('../server/store.js').confereSenhaAsync('Padrao#2026', ana), 'todos entram com a senha padrão');
+  assert.strictEqual(s.exibicao(ana), 'Novo jogador');
+
+  // a pessoa escolhe o apelido; só vale depois da aprovação
+  assert.ok((await s.atualizarPerfil(ana.id, { apelido: 'A' })).erro, 'apelido curto');
+  assert.strictEqual((await s.atualizarPerfil(ana.id, { apelido: 'Aninha' })).user.apelidoPedido, 'Aninha');
+  assert.strictEqual(s.exibicao(await s.userById(ana.id)), 'Novo jogador', 'pedido ainda não aparece no painel');
+  const jp = await s.userByLogin('jpedro');
+  assert.ok((await s.atualizarPerfil(jp.id, { apelido: 'aninha' })).erro, 'apelido pedido por outra pessoa não pode repetir');
+  assert.ok((await s.moderarApelido(ana.id, 'aprovar')).user.exibicao === 'Aninha', 'aprovado: passa a aparecer');
+  await s.atualizarPerfil(ana.id, { apelido: 'Aninha Pro' });
+  assert.strictEqual((await s.moderarApelido(ana.id, 'recusar')).user.exibicao, 'Aninha', 'recusado: continua o apelido anterior');
+  assert.ok((await s.moderarApelido(ana.id, 'aprovar')).erro, 'sem pedido não há o que aprovar');
+
+  // senhas: não pode repetir a atual, a padrão nem as anteriores (nem depois de um reset)
+  let u = await s.userById(ana.id);
+  assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: 'Padrao#2026', novaSenha: 'Padrao#2026' })).erro, 'não repete a senha padrão');
+  assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: 'Padrao#2026', novaSenha: 'MinhaSenha#1' })).user, 'troca a senha');
+  const reset = await s.redefinirSenha(ana.id);
+  const r2 = await s.atualizarPerfil(ana.id, { senhaAtual: reset.senhaTemporaria, novaSenha: 'MinhaSenha#1' });
+  assert.ok(r2.erro && /anteriores|já usou/.test(r2.erro), 'depois do reset, não pode voltar à senha de antes');
+  assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: reset.senhaTemporaria, novaSenha: 'Padrao#2026' })).erro, 'nem à senha padrão antiga');
+  assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: reset.senhaTemporaria, novaSenha: 'OutraSenha#2' })).user, 'senha realmente nova passa');
+  const volta = await s.redefinirSenha(ana.id, 'Padrao#2026');
+  assert.strictEqual(volta.senhaTemporaria, 'Padrao#2026', 'reset pode voltar à senha padrão');
+  assert.ok((await s.userById(ana.id)).trocarSenha, 'e a pessoa é obrigada a trocar de novo');
+  assert.ok((await s.redefinirSenha(ana.id, 'curta')).erro, 'senha padrão do reset também tem tamanho mínimo');
+  fs.rmSync(dir, { recursive: true });
+  console.log('lote/apelido/senhas: ok');
+})().catch(e => { console.error(e); process.exit(1); });
