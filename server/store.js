@@ -147,6 +147,18 @@ class Store {
     await this.d.deleteUser(u.id);
     return { ok: true };
   }
+  /** Apaga TODOS os atendentes (reais, de teste e de demonstração) e tudo que é deles: lançamentos, bônus e recados.
+   *  Mantém administrador, metas e missões extras. Devolve os ids apagados e as contagens. */
+  async limparAtendentes() {
+    const todos = await this.d.listUsers(), admins = new Set(todos.filter(u => u.papel === 'admin').map(u => u.id));
+    const atendentes = todos.filter(u => u.papel === 'atendente');
+    let lancamentos = 0, bonus = 0, recados = 0;
+    for (const e of await this.d.listEntries({})) { await this.d.deleteEntry(e.data, e.userId); lancamentos++; }   // inclui sobras de quem já foi excluído
+    for (const b of await this.d.listBonus({})) { await this.d.deleteBonus(b.id); bonus++; }
+    for (const c of await this.d.listComentarios()) if (!admins.has(c.userId)) { await this.d.deleteComentario(c.id); recados++; }
+    for (const u of atendentes) await this.d.deleteUser(u.id);
+    return { ok: true, ids: atendentes.map(u => u.id), atendentes: atendentes.length, lancamentos, bonus, recados };
+  }
   async atualizarAtendente(id, d) {
     const u = await this.userById(id);
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };

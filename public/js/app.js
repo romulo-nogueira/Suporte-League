@@ -540,7 +540,18 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
       } catch (e) { f.demo.textContent = e.message; f.btnDemo.disabled = false; }
     }
     f.btnDemo = h('button', { class: 'btn', type: 'button', onclick: () => demo(!temDemo) }, temDemo ? '🧹 Remover demonstração' : '🎬 Carregar demonstração');
-    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnDemo, f.demo), h('div', { class: 'split' }, f.lista, f.form));
+    async function limparTudo() {
+      const n = A.lista.length;
+      if (!n) { toast('Não há atendentes cadastrados.'); return; }
+      if (prompt(`Isto apaga PARA SEMPRE os ${n} atendentes (reais, de teste e de demonstração), com todos os lançamentos, bônus e recados deles. O administrador, as metas e as missões extras ficam.\n\nPara confirmar, digite LIMPAR:`) !== 'LIMPAR') { toast('Limpeza cancelada.'); return; }
+      try {
+        const r = await api('POST', '/admin/limpar-atendentes', { confirmacao: 'LIMPAR' });
+        toast(`Limpeza concluída: ${r.atendentes} atendentes, ${r.lancamentos} lançamentos, ${r.bonus} bônus e ${r.recados} recados apagados.`);
+        abaAtendentes(root);
+      } catch (e) { toast(e.message); }
+    }
+    f.btnLimpar = h('button', { class: 'btn danger', type: 'button', onclick: limparTudo }, '🗑️ Limpar todos os atendentes');
+    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnDemo, f.btnLimpar, f.demo), h('div', { class: 'split' }, f.lista, f.form));
     desenhaLista(); desenhaForm();
   }
 

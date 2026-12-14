@@ -44,3 +44,26 @@ const Scoring = require('../public/js/scoring.js');
   fs.rmSync(dir, { recursive: true });
   console.log('avatares: ok');
 })().catch(e => { console.error(e); process.exit(1); });
+
+/* Limpeza total: some tudo dos atendentes (reais, de teste e demonstração); ficam admin, metas e missões. */
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'limp-'));
+  const s = await Store.comDriver(new JsonDriver(dir));
+  const adm = (await s.criarUsuario({ nome: 'Chefe', usuario: 'chefe', senha: 'segredo1234' }, 'admin')).user;
+  const ana = (await s.criarUsuario({ nome: 'Ana', apelido: 'Aninha', usuario: 'ana', senha: 'abc12345' })).user;
+  await s.lancar('2026-12-10', ana.id, { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55, registros: 53 });
+  await s.concederBonus({ userId: ana.id, data: '2026-12-10', pontos: 5, tipo: 'outro', motivo: 'teste' });
+  await s.criarComentario(ana, 'recado da ana'); await s.criarComentario(adm, 'recado do admin');
+  await require('../server/demo.js').carregarDemo(s).catch(() => null);   // demonstração junto
+  const nConfigs = (await s.listarConfigs()).length;
+  const r = await s.limparAtendentes();
+  assert.ok(r.ok && r.atendentes >= 1 && r.lancamentos >= 1 && r.bonus >= 1 && r.recados >= 1, 'limpeza apaga atendentes, lançamentos, bônus e recados');
+  assert.strictEqual((await s.listarAtendentes()).length, 0, 'nenhum atendente restou');
+  assert.ok(await s.existeAdmin(), 'admin mantido');
+  assert.strictEqual((await s.entradas({})).length + (await s.listarBonus({})).length, 0, 'sem lançamentos nem bônus');
+  assert.strictEqual((await s.d.listComentarios()).length, 1, 'só o recado do admin ficou');
+  assert.strictEqual((await s.listarConfigs()).length, nConfigs, 'metas mantidas');
+  assert.strictEqual((await s.limparAtendentes()).atendentes, 0, 'limpar de novo não quebra');
+  fs.rmSync(dir, { recursive: true });
+  console.log('limpeza: ok');
+})().catch(e => { console.error(e); process.exit(1); });

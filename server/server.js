@@ -184,6 +184,13 @@ async function api(req, res, url) {
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
     }
+    if (rota === 'POST /api/admin/limpar-atendentes') {
+      if ((await corpo(req)).confirmacao !== 'LIMPAR') throw erro(400, 'Confirmação ausente: digite LIMPAR.');
+      const r = await store.limparAtendentes();
+      for (const id of r.ids) encerraSessoes(id);
+      delete r.ids;
+      return json(res, 200, r);
+    }
     if (rota === 'POST /api/admin/atendentes') {
       const b = await corpo(req); delete b.senha;   // sempre senha temporária gerada pelo sistema
       const r = await store.criarUsuario(b);

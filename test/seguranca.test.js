@@ -35,6 +35,7 @@ const login = (usuario, senha, ip) => req('POST', '/api/login', { body: { usuari
   assert.strictEqual(adm.s, 200); assert.ok(/Secure/.test((await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: 'chefe', senha: 'senhaforte123' }) })).headers.get('set-cookie'))); t('login do admin; cookie com Secure');
   const A = adm.cookie;
   assert.strictEqual((await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'X', apelido: 'Xis', usuario: 'xx1', senha: 'abc12345' }, headers: { Origin: 'https://site-malicioso.example' } })).s, 403); t('pedido de outra origem é recusado');
+  assert.strictEqual((await req('POST', '/api/admin/limpar-atendentes', { cookie: A, body: {} })).s, 400); t('limpar atendentes exige a confirmação LIMPAR');
   assert.strictEqual((await req('POST', '/api/admin/atendentes', { cookie: A, raw: '{"nome":"X"}', headers: { 'Content-Type': 'text/plain' } })).s, 415); t('corpo que não é JSON é recusado');
 
   // senha temporária gerada pelo sistema (a senha digitada pelo admin é ignorada)
