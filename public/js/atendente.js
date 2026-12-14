@@ -135,7 +135,7 @@
       const mesInput = h('input', { type: 'month', value: mes, max: hoje().slice(0, 7), 'aria-label': 'Mês', onchange: () => { if (mesInput.value) { mes = mesInput.value; carrega(); } } });
       const topo = h('div', {}, h('div', { class: 'marca logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('div', { class: 'bar' },
         h('div', { class: 'who' }, h('span', { class: 'ring', style: `--c:${N.atual.cor}` }, avatar(user, 52)),
-          h('div', {}, h('div', {}, user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
+          h('div', {}, h('div', {}, user.exibicao || user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
         h('div', { class: 'row' }, mesInput,
           h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
           h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),

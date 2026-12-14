@@ -28,11 +28,11 @@ async function cenarios(nome, driver) {
   assert.ok(adm.user && await s.existeAdmin(), t('cria admin'));
   assert.ok(await s.definirNomeAdmin('Romulo Nogueira') && !(await s.definirNomeAdmin('Romulo Nogueira')), t('nome do admin muda só quando difere'));
   assert.strictEqual((await s.userById(adm.user.id)).nome, 'Romulo Nogueira', t('nome do admin gravado'));
-  const ana = (await s.criarUsuario({ nome: 'Ana Souza', usuario: 'ana', senha: 'abc12345', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
+  const ana = (await s.criarUsuario({ apelido: 'Ap-ana', nome: 'Ana Souza', usuario: 'ana', senha: 'abc12345', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
   assert.ok(ana && ana.id, t('cria atendente'));
-  assert.ok((await s.criarUsuario({ nome: 'Outra Ana', usuario: 'ANA', senha: 'abc12345' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
-  assert.ok((await s.criarUsuario({ nome: 'X', usuario: 'x1', senha: '123' })).erro, t('senha curta'));
-  const bia = (await s.criarUsuario({ nome: 'Bia Lima', usuario: 'bia', senha: 'abc12345' })).user;
+  assert.ok((await s.criarUsuario({ apelido: 'Ap-ana', nome: 'Outra Ana', usuario: 'ANA', senha: 'abc12345' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
+  assert.ok((await s.criarUsuario({ apelido: 'Ap-x1', nome: 'X', usuario: 'x1', senha: '123' })).erro, t('senha curta'));
+  const bia = (await s.criarUsuario({ apelido: 'Ap-bia', nome: 'Bia Lima', usuario: 'bia', senha: 'abc12345' })).user;
   assert.strictEqual((await s.userByLogin(' Ana ')).id, ana.id, t('busca por login'));
   const { confereSenha } = require('../server/store.js');
   assert.ok(confereSenha('abc12345', await s.userByLogin('ana')) && !confereSenha('errada', await s.userByLogin('ana')), t('senha com hash'));
@@ -42,6 +42,17 @@ async function cenarios(nome, driver) {
   assert.ok(ed.user && ed.user.ativo === false && ed.user.nome === 'Bia L.', t('editar/desativar'));
   assert.ok(confereSenha('nova12345', await s.userByLogin('bia')), t('troca de senha'));
   assert.ok(!('hash' in ed.user) && !('salt' in ed.user), t('não expõe hash'));
+
+  // apelido: é o que aparece no painel; o nome completo fica com a supervisão
+  assert.ok((await s.criarUsuario({ nome: 'Sem Apelido', usuario: 'semap', senha: 'abc12345' })).erro, t('atendente novo exige apelido'));
+  assert.ok((await s.criarUsuario({ nome: 'Outro', apelido: 'ap-ana', usuario: 'outro1' })).erro, t('apelido repetido (sem diferenciar maiúsculas) é recusado'));
+  assert.ok((await s.criarUsuario({ nome: 'Outro', apelido: 'A', usuario: 'outro2' })).erro, t('apelido curto demais'));
+  assert.strictEqual(ana.exibicao, 'Ap-ana', t('exibição = apelido'));
+  assert.strictEqual(ana.nome, 'Ana Souza', t('nome completo continua guardado'));
+  const velho = (await s.criarUsuario({ nome: 'Cadastro Antigo', apelido: 'Temp', usuario: 'velho' })).user;
+  const ed2 = await s.atualizarAtendente(velho.id, { nome: 'Cadastro Antigo', apelido: '', usuario: 'velho' });
+  assert.strictEqual(ed2.user.exibicao, 'Cadastro Antigo', t('sem apelido, o painel usa o nome'));
+  await s.excluirAtendente(velho.id);
 
   // lançamentos
   const dado = { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55, registros: 53 };
@@ -95,7 +106,7 @@ assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('
   assert.strictEqual((await s.listarBonus({})).length, 1, t('exclui bônus'));
 
   // exclusão definitiva de atendente: some junto com lançamentos e bônus; admin nunca
-  const zeca = (await s.criarUsuario({ nome: 'Zeca Teste', usuario: 'zeca', senha: 'abc12345' })).user;
+  const zeca = (await s.criarUsuario({ apelido: 'Ap-zeca', nome: 'Zeca Teste', usuario: 'zeca', senha: 'abc12345' })).user;
   await s.lancar('2026-12-10', zeca.id, dado); await s.concederBonus({ userId: zeca.id, data: '2026-12-10', pontos: 3 });
   const antesDoZeca = [(await s.entradas({})).length, (await s.listarBonus({})).length];
   assert.ok((await s.excluirAtendente(adm.user.id)).erro, t('não exclui administrador'));
@@ -103,11 +114,11 @@ assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('
   assert.ok((await s.excluirAtendente(zeca.id)).ok, t('exclui atendente'));
   assert.ok(!(await s.userByLogin('zeca')) && !(await s.userById(zeca.id)), t('cadastro removido'));
   assert.deepStrictEqual([(await s.entradas({})).length, (await s.listarBonus({})).length], [antesDoZeca[0] - 1, antesDoZeca[1] - 1], t('lançamentos e bônus dele removidos, os dos outros ficam'));
-  assert.ok((await s.criarUsuario({ nome: 'Zeca 2', usuario: 'zeca', senha: 'abc12345' })).user, t('login liberado para novo cadastro'));
+  assert.ok((await s.criarUsuario({ apelido: 'Ap-zeca', nome: 'Zeca 2', usuario: 'zeca', senha: 'abc12345' })).user, t('login liberado para novo cadastro'));
   await s.excluirAtendente((await s.userByLogin('zeca')).id);
 
   // perfil próprio: avatar e senha
-  const pf = (await s.criarUsuario({ nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc12345' })).user;
+  const pf = (await s.criarUsuario({ apelido: 'Ap-perfil', nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc12345' })).user;
   const pf1 = await s.atualizarPerfil(pf.id, { avatar: { emoji: '🦊', cor: '#1FA463' } });
   assert.ok(pf1.user && pf1.user.avatar.emoji === '🦊' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
   assert.ok(confereSenha('abc12345', await s.userByLogin('perfil')), t('avatar não muda a senha'));
@@ -142,13 +153,13 @@ assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('
   for (let i = 0; i < 4; i++) await s.criarComentario(anaM, 'r' + i);
   assert.ok((await s.criarComentario(anaM, 'a mais')).erro, t('limite de 5 recados por dia'));
   const lm = await s.listarComentarios();
-  assert.ok(lm.length === 5 && lm[0].autor.nome === anaM.nome, t('lista com o autor, mais recente primeiro'));
+  assert.ok(lm.length === 5 && lm[0].autor.nome === (anaM.apelido || anaM.nome), t('lista com o autor (pelo apelido), mais recente primeiro'));
   assert.ok((await s.destacarComentario(rc.id, true)).comentario.destaque, t('destaca o recado'));
   const biaM = await s.userByLogin('bia');
   assert.ok((await s.excluirComentario(rc.id, biaM)).proibido, t('colega não apaga recado alheio'));
   assert.ok((await s.excluirComentario(rc.id, admM)).ok, t('administrador apaga qualquer recado'));
   assert.ok((await s.excluirComentario(lm.find(c => c.id !== rc.id).id, anaM)).ok, t('autor apaga o próprio recado'));
-  const cx = (await s.criarUsuario({ nome: 'Caio Mural', usuario: 'caio', senha: 'abc12345' })).user;
+  const cx = (await s.criarUsuario({ apelido: 'Ap-caio', nome: 'Caio Mural', usuario: 'caio', senha: 'abc12345' })).user;
   await s.criarComentario(await s.userByLogin('caio'), 'oi');
   await s.excluirAtendente(cx.id);
   assert.ok(!(await s.listarComentarios()).some(c => c.autor.nome === 'Caio Mural') && (await s.d.listComentarios()).every(c => c.userId !== cx.id), t('excluir atendente apaga os recados dele'));

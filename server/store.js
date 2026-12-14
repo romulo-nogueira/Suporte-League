@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const Scoring = require('../public/js/scoring.js');
 
 const AVATAR_ANIMAL = { '🦊': '🦸', '🐼': '🥷', '🦁': '👑', '🐙': '🤖', '🦄': '🤩', '🐬': '💎', '🐯': '⚔️', '🐻': '💪', '🦉': '🧙', '🐺': '🧛', '🦋': '☄️', '🐢': '🛡️', '🐳': '🏆', '🦅': '🚀', '🐰': '😎', '🦈': '🥊', '🐝': '⚡', '🦖': '👾', '🦜': '🎸', '🐧': '🎧', '🐸': '🎮' };
+const APELIDO_MAX = 24;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -74,7 +75,9 @@ class Store {
   close() { return this.d.close(); }
 
   /* ----- usuários ----- */
-  publico(u) { return { id: u.id, nome: u.nome, usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
+  /** Nome exibido no painel, no ranking e no mural: o apelido (se houver) ou, para cadastros antigos, o nome. */
+  exibicao(u) { return u.apelido || u.nome; }
+  publico(u) { return { id: u.id, nome: u.nome, apelido: u.apelido || '', exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -87,19 +90,24 @@ class Store {
     return true;
   }
   async listarAtendentes() {
-    return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.exibicao.localeCompare(b.exibicao, 'pt-BR'));
   }
 
   async _validarUser(d, atual, papel = 'atendente') {
     const nome = String(d.nome || '').trim().slice(0, 60);
     const usuario = String(d.usuario || '').trim().toLowerCase();
+    const apelido = String(d.apelido || '').replace(/\s+/g, ' ').trim();
     if (!nome) return 'Informe o nome.';
+    if (apelido && (Array.from(apelido).length < 2 || Array.from(apelido).length > APELIDO_MAX)) return `O apelido deve ter de 2 a ${APELIDO_MAX} caracteres.`;
+    if (!apelido && papel === 'atendente' && !atual) return 'Informe o apelido (é ele que aparece no painel).';
     if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return 'Usuário: 3 a 30 caracteres (letras minúsculas, números, ponto, hífen ou _).';
     const outro = await this.d.userByUsuario(usuario);
     if (outro && (!atual || outro.id !== atual.id)) return 'Este usuário já existe.';
+    const exibido = (apelido || nome).toLowerCase();
+    if ((await this.d.listUsers()).some(x => (!atual || x.id !== atual.id) && this.exibicao(x).toLowerCase() === exibido)) return 'Já existe alguém com este apelido no time. Escolha outro.';
     if (!atual && String(d.senha || '').length < SENHA_MIN[papel]) return msgSenha(papel);
     if (atual && d.senha && String(d.senha).length < SENHA_MIN[papel]) return msgSenha(papel).replace('A senha', 'A nova senha');
-    return { nome, usuario };
+    return { nome, apelido, usuario };
   }
   _avatar(a) {
     const cor = /^#[0-9a-fA-F]{6}$/.test(a && a.cor) ? a.cor : '#2F6FDE';
@@ -286,7 +294,7 @@ class Store {
   async listarComentarios() {
     const autores = new Map((await this.d.listUsers()).filter(u => u.ativo).map(u => [u.id, u]));
     return (await this.d.listComentarios()).filter(c => autores.has(c.userId)).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
-      .map(c => { const u = autores.get(c.userId); return { ...c, autor: { nome: u.nome, avatar: u.avatar, papel: u.papel } }; });
+      .map(c => { const u = autores.get(c.userId); return { ...c, autor: { nome: this.exibicao(u), avatar: u.avatar, papel: u.papel } }; });
   }
   async criarComentario(user, texto) {
     const t = String(texto || '').replace(/\s+/g, ' ').trim();

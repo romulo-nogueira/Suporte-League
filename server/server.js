@@ -234,7 +234,7 @@ async function api(req, res, url) {
 
     if (rota === 'GET /api/admin/bonus') {
       const mes = validaMes(url);
-      const nomes = new Map((await store.listarAtendentes()).map(a => [a.id, a.nome]));
+      const nomes = new Map((await store.listarAtendentes()).map(a => [a.id, a.exibicao]));
       const lista = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
       return json(res, 200, { mes, bonus: lista.map(b => ({ ...b, nome: nomes.get(b.userId) || '(removido)' })) });
     }

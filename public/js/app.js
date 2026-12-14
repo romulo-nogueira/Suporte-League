@@ -39,7 +39,7 @@
   }
 
   function avatar(u, size = 36) {
-    const a = u.avatar || {}, ini = (u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    const a = u.avatar || {}, ini = (u.exibicao || u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
     return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
   }
 
@@ -79,7 +79,7 @@
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')),
-    h('p', {}, h('b', {}, 'Olá, ' + user.nome.split(' ')[0] + '! '), 'Antes de continuar, crie a sua senha. A senha temporária que você recebeu serve só para este primeiro acesso.'),
+    h('p', {}, h('b', {}, 'Olá, ' + (user.exibicao || user.nome).split(' ')[0] + '! '), 'Antes de continuar, crie a sua senha. A senha temporária que você recebeu serve só para este primeiro acesso.'),
     h('label', { class: 'f' }, 'Senha temporária (a que você recebeu)', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete), msg, btn,
     h('p', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn', type: 'button', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair')))));
     atual.focus();
@@ -167,7 +167,7 @@
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
-      prev.replaceChildren(avatar({ nome: user.nome, avatar: P }, 56));
+      prev.replaceChildren(avatar({ nome: user.exibicao || user.nome, avatar: P }, 56));
       emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.emoji), title: 'Iniciais', onclick: () => { P.emoji = ''; desenha(); } }, 'Aa'),
         ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(P.emoji === e), onclick: () => { P.emoji = e; desenha(); } }, e)));
       cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(P.cor === c), onclick: () => { P.cor = c; desenha(); } })));
@@ -218,7 +218,7 @@
       const feitos = L.atendentes.filter(a => L.lanc.has(a.id)).length;
       el.resumo.textContent = `${feitos} de ${L.atendentes.length} lançados`;
       el.lista.replaceChildren(...L.atendentes.map(a => h('button', { type: 'button', 'aria-current': String(a.id === L.sel), onclick: () => { L.sel = a.id; desenhaLista(); desenhaForm(); } },
-        avatar(a, 30), h('span', { class: 'nm' }, a.nome), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
+        avatar(a, 30), h('span', { class: 'nm' }, a.exibicao), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
       if (!L.atendentes.length) el.lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo. Cadastre na aba “Atendentes”.'));
     }
 
@@ -252,7 +252,7 @@
       const reg = L.lanc.get(u.id);
       const campo = (id, rotulo, attrs) => { el[id] = h('input', { type: 'number', inputmode: 'decimal', oninput: previa, ...attrs }); return h('label', { class: 'f' }, rotulo, el[id]); };
       el.form.replaceChildren(
-        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.nome), h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
+        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.apelido ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
         h('div', { class: 'sec' }, 'TMA (tempo médio de atendimento)'),
         h('div', { class: 'mmss' }, (el.min = h('input', { type: 'number', min: '0', inputmode: 'numeric', 'aria-label': 'Minutos', oninput: previa })), h('span', { class: 'muted' }, 'min'),
           (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
@@ -280,7 +280,7 @@
       try {
         const r = await api('PUT', '/admin/lancamentos', { data: L.data, userId: L.sel, ...e });
         L.lanc.set(L.sel, r.entrada);
-        const nome = L.atendentes.find(a => a.id === L.sel).nome;
+        const nome = L.atendentes.find(a => a.id === L.sel).exibicao;
         const prox = L.atendentes.find(a => !L.lanc.has(a.id));
         toast(`Salvo: ${nome} — ${nf(r.entrada.total)} pontos.`);
         if (prox) L.sel = prox.id;
@@ -415,7 +415,7 @@ Salvar mesmo assim?`)) return;
     }
 
     B.atendentes = (await api('GET', '/admin/atendentes')).atendentes.filter(a => a.ativo);
-    f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.nome)));
+    f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.exibicao)));
     f.data = h('input', { type: 'date', value: hoje() });
     f.tipo = h('select', { onchange: () => { f.pontos.value = f.tipo.value === 'elogio' ? 10 : 5; } }, h('option', { value: 'elogio' }, '💬 Elogio de cliente'), h('option', { value: 'outro' }, 'Outro bônus'));
     f.motivo = h('input', { type: 'text', maxlength: '120', placeholder: 'Opcional (ex.: elogio no atendimento de 08/12)' });
@@ -437,6 +437,8 @@ Salvar mesmo assim?`)) return;
 
   /* ----- aba 3: atendentes ----- */
   // avatares com energia de liga: heróis, games, troféus e poder (só emojis de um caractere, para não quebrar no limite de 2 do servidor)
+  /** Como a supervisão identifica alguém: apelido (nome completo). */
+  const rotulo = u => (u.apelido ? `${u.apelido} (${u.nome})` : u.nome);
   const EMOJIS = ['🦸', '🦹', '🧙', '🥷', '🧛', '🧝', '🤖', '👽', '👾',
     '🎮', '⚔️', '🛡️', '🏹', '👑', '🏆', '🥇', '💎',
     '⚡', '🔥', '🚀', '💥', '🌟', '☄️',
@@ -451,10 +453,10 @@ Salvar mesmo assim?`)) return;
     function desenhaLista() {
       f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { A.sel = null; desenhaForm(); desenhaLista(); } }, '+ Novo atendente'),
         ...A.lista.map(a => h('button', { type: 'button', 'aria-current': String(a.id === A.sel), onclick: () => { A.sel = a.id; desenhaForm(); desenhaLista(); } },
-          avatar(a, 30), h('span', { class: 'nm' }, a.nome), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
+          avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.apelido ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
     }
     function desenhaAvatar() {
-      f.prev.replaceChildren(avatar({ nome: f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
+      f.prev.replaceChildren(avatar({ nome: f.apelido.value.trim() || f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
       f.emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!A.emoji), title: 'Iniciais', onclick: () => { A.emoji = ''; desenhaAvatar(); } }, 'Aa'),
         ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(A.emoji === e), onclick: () => { A.emoji = e; desenhaAvatar(); } }, e)));
       f.cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(A.cor === c), onclick: () => { A.cor = c; desenhaAvatar(); } })));
@@ -463,12 +465,15 @@ Salvar mesmo assim?`)) return;
       const u = A.lista.find(a => a.id === A.sel);
       A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
+      f.apelido = h('input', { type: 'text', maxlength: '24', value: u ? u.apelido : '', placeholder: 'Ex.: Thigas', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
       f.ativo = h('input', { type: 'checkbox', ...(u ? (u.ativo ? { checked: true } : {}) : { checked: true }) });
       f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
       f.form.replaceChildren(
         h('h3', { style: 'margin-bottom:12px' }, u ? 'Editar atendente' : 'Novo atendente'),
-        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome (aparece no ranking)', f.nome), h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome completo (só a supervisão vê)', f.nome), h('label', { class: 'f' }, 'Apelido (aparece no ranking e no painel)', f.apelido)),
+        h('div', { class: 'grid2', style: 'margin-top:10px' }, h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
+        u && !u.apelido ? h('p', { class: 'muted', style: 'margin:6px 0 0' }, 'Sem apelido: o painel mostra o nome completo. Preencha para trocar.') : '',
         u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: novaSenha }, '🔑 Gerar nova senha temporária'),
           h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso.'))
           : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
@@ -484,20 +489,20 @@ Salvar mesmo assim?`)) return;
     function mostraSenha(u, senha) {
       const copiar = h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard.writeText(senha).then(() => toast('Senha copiada.'), () => toast('Não consegui copiar: selecione e copie à mão.')); } }, '📋 Copiar senha');
       const caixa = h('div', { class: 'senha-temp', role: 'status' },
-        h('b', {}, 'Senha temporária de ' + u.nome), h('div', { class: 'senha-valor' }, senha),
+        h('b', {}, 'Senha temporária de ' + rotulo(u)), h('div', { class: 'senha-valor' }, senha),
         h('p', { class: 'muted', style: 'margin:6px 0 10px' }, 'Usuário: ' + u.usuario + '. Repasse à pessoa (ela cria a própria senha no primeiro acesso). Esta senha não aparece de novo: se perder, gere outra.'),
         h('div', { class: 'row' }, copiar, h('button', { class: 'btn', type: 'button', onclick: () => caixa.remove() }, 'Já anotei')));
       f.form.prepend(caixa);
     }
     async function novaSenha() {
       const u = A.lista.find(a => a.id === A.sel);
-      if (!u || !confirm('Gerar uma nova senha temporária para ' + u.nome + '?\n\nA senha atual deixa de valer e ' + u.nome.split(' ')[0] + ' será desconectado(a).')) return;
+      if (!u || !confirm('Gerar uma nova senha temporária para ' + rotulo(u) + '?\n\nA senha atual deixa de valer e ' + u.exibicao.split(' ')[0] + ' será desconectado(a).')) return;
       try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha'); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
       catch (e) { f.msg.textContent = e.message; }
     }
     async function excluir() {
       const u = A.lista.find(a => a.id === A.sel);
-      if (!u || !confirm(`Excluir ${u.nome} para sempre?
+      if (!u || !confirm(`Excluir ${rotulo(u)} para sempre?
 
 Os lançamentos e bônus dele(a) também serão apagados e não dá para desfazer.
 Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
@@ -508,7 +513,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     }
     async function salvar() {
       f.msg.textContent = '';
-      const dados = { nome: f.nome.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
+      const dados = { nome: f.nome.value, apelido: f.apelido.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
       try {
         const r = A.sel ? await api('PUT', '/admin/atendentes/' + A.sel, dados) : await api('POST', '/admin/atendentes', dados);
         toast(A.sel ? 'Atendente atualizado.' : 'Atendente cadastrado.');
@@ -610,7 +615,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     // no celular só o ícone aparece (o texto some via CSS); title/aria-label mantêm o significado
     const rot = (ic, txt, extra) => [h('span', { 'aria-hidden': 'true' }, ic), h('span', { class: 'rtxt' }, ' ' + txt)];
     const minhaArea = h('button', { class: 'btn primary', title: 'Minha área', 'aria-label': 'Minha área', onclick: () => location.assign('/area') }, rot('👤', 'Minha área'));
-    const nomeSair = 'Sair (' + (user && user.nome) + ')';
+    const nomeSair = 'Sair (' + (user && (user.exibicao || user.nome)) + ')';
     const sair = h('button', { class: 'btn', title: nomeSair, 'aria-label': nomeSair, onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, rot('🚪', nomeSair));
     // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },

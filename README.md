@@ -3,6 +3,7 @@
 Acompanhamento diário e ranking (gamificação) para o time de atendimento.
 
 - **Admin:** modal com lançamento de resultados, metas e regras, bônus manuais e cadastro de atendentes.
+- **Apelido:** ao cadastrar o atendente, o admin informa o nome completo (só a supervisão vê) e um **apelido** (2 a 24 caracteres, único no time). O ranking, o mural e a área individual mostram só o apelido. Cadastros antigos, sem apelido, continuam aparecendo pelo nome até o admin preencher.
 - **Atendente:** área individual (pontos, indicadores, evolução, notas do CSAT, nível, posição).
 - **Mural do time:** atendentes e administrador deixam recados curtos (140 caracteres, até 5 por dia por atendente); o administrador destaca (fixa no ranking) e apaga qualquer um.
 - **Painel de ranking:** é a página inicial (`/`), aberta a quem tiver o link, só nome e pontos; o ranking (pódio, lista e esteira de ontem) fica no alto e os cartões (mural, missões, evoluções) logo abaixo. O botão **Minha área** (no alto) leva ao login (`/area`): o sistema reconhece administrador (Painel de controle) e atendente (área individual).

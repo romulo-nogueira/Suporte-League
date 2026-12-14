@@ -115,7 +115,7 @@ async function painelAtendente(store, userId, mes) {
  *  da missão do time (só contagens); nunca indicadores, notas ou a parte de baixo da tabela. */
 async function painelRanking(store, mes) {
   const ativos = new Map((await store.listarAtendentes()).filter(u => u.ativo).map(u => [u.id, u]));
-  const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.nome, avatar: u.avatar, ...extra }; };
+  const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.exibicao, avatar: u.avatar, ...extra }; };
   const hojeStr = hoje();
   // busca a temporada + 45 dias antes do início dela (cobre as semanas das pontas e as duas últimas semanas lançadas)
   const desde = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1) - 45 * 864e5).toISOString().slice(0, 10);
