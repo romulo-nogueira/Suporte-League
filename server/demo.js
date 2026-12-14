@@ -5,13 +5,13 @@
 const crypto = require('crypto');
 
 const TIME = [
-  ['Ana Souza', 'ana', 'Aninha', 'heroi', '#1FA463'], ['Bruno Lima', 'bruno', 'Brunão', 'ninja', '#2F6FDE'], ['Carla Dias', 'carla', 'CarlaFlash', 'rei', '#E08A00'],
-  ['Diego Alves', 'diego', 'DiegoPro', 'robo', '#8A63D2'], ['Elisa Ramos', 'elisa', 'Eli', 'rockstar', '#C2417B'], ['Felipe Costa', 'felipe', 'Felps', 'dj', '#18A0B0'],
-  ['Gabriela Nunes', 'gabriela', 'Gabi', 'lutador', '#D9534F'], ['Heitor Martins', 'heitor', 'Heitor10', 'viking', '#6B8E23'], ['Isabela Rocha', 'isabela', 'Isa', 'mago', '#7B68EE'],
-  ['João Pedro Lopes', 'joaopedro', 'JP', 'alien', '#2E8B8B'], ['Karina Teixeira', 'karina', 'Kah', 'elfo', '#E75480'], ['Lucas Moreira', 'lucas', 'Lukinha', 'gamer', '#3C8D2F'],
-  ['Marina Araújo', 'marina', 'Mari', 'astronauta', '#B8860B'], ['Nicolas Freitas', 'nicolas', 'Nick', 'piloto', '#4169E1'], ['Olívia Barros', 'olivia', 'Oli', 'cavaleiro', '#C71585'],
-  ['Paulo Cardoso', 'paulo', 'PauloX', 'pirata', '#1E90FF'], ['Queila Mendes', 'queila', 'Queen', 'alien', '#DAA520'], ['Rafael Pires', 'rafael', 'Rafa', 'mago', '#2F4F4F'],
-  ['Sofia Batista', 'sofia', 'Sofi', 'heroi', '#FF7F50'], ['Thiago Ribeiro', 'thiago', 'Thigas', 'robo', '#5F9EA0'],
+  ['Ana Souza', 'ana', 'Aninha', 'superheroina', '#1FA463'], ['Bruno Lima', 'bruno', 'Brunão', 'ninja', '#2F6FDE'], ['Carla Dias', 'carla', 'CarlaFlash', 'rainha', '#E08A00'],
+  ['Diego Alves', 'diego', 'DiegoPro', 'robo', '#8A63D2'], ['Elisa Ramos', 'elisa', 'Eli', 'fada', '#C2417B'], ['Felipe Costa', 'felipe', 'Felps', 'dj', '#18A0B0'],
+  ['Gabriela Nunes', 'gabriela', 'Gabi', 'guerreira', '#D9534F'], ['Heitor Martins', 'heitor', 'Heitor10', 'viking', '#6B8E23'], ['Isabela Rocha', 'isabela', 'Isa', 'bruxa', '#7B68EE'],
+  ['João Pedro Lopes', 'joaopedro', 'JP', 'alien', '#2E8B8B'], ['Karina Teixeira', 'karina', 'Kah', 'popstar', '#E75480'], ['Lucas Moreira', 'lucas', 'Lukinha', 'gamer', '#3C8D2F'],
+  ['Marina Araújo', 'marina', 'Mari', 'sereia', '#B8860B'], ['Nicolas Freitas', 'nicolas', 'Nick', 'piloto', '#4169E1'], ['Olívia Barros', 'olivia', 'Oli', 'gamergirl', '#C71585'],
+  ['Paulo Cardoso', 'paulo', 'PauloX', 'pirata', '#1E90FF'], ['Queila Mendes', 'queila', 'Queen', 'princesa', '#DAA520'], ['Rafael Pires', 'rafael', 'Rafa', 'mago', '#2F4F4F'],
+  ['Sofia Batista', 'sofia', 'Sofi', 'cientista', '#FF7F50'], ['Thiago Ribeiro', 'thiago', 'Thigas', 'robo', '#5F9EA0'],
 ];
 const RECADOS = [
   'Bora bater a meta da semana, time! 💪', 'Parabéns a todos pelo CSAT de ontem! 🎉', 'Quem topa a missão extra de FCR?',
