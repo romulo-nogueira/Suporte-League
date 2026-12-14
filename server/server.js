@@ -184,6 +184,24 @@ async function api(req, res, url) {
       if (r.erro) throw erro(400, r.erro);
       return json(res, 200, r);
     }
+    if (rota === 'POST /api/admin/limpar-atendentes') {
+      if ((await corpo(req)).confirmacao !== 'LIMPAR') throw erro(400, 'Confirmação ausente: digite LIMPAR.');
+      const r = await store.limparAtendentes();
+      for (const id of r.ids) encerraSessoes(id);
+      delete r.ids;
+      return json(res, 200, r);
+    }
+    if (rota === 'POST /api/admin/atendentes/lote') {
+      const b = await corpo(req);
+      const r = await store.criarEmLote(b.texto, b.senha);
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
+    if (req.method === 'POST' && /^atendentes\/[^/]+\/apelido$/.test(p)) {
+      const r = await store.moderarApelido(p.split('/')[1], String((await corpo(req)).acao || ''));
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
     if (rota === 'POST /api/admin/atendentes') {
       const b = await corpo(req); delete b.senha;   // sempre senha temporária gerada pelo sistema
       const r = await store.criarUsuario(b);
@@ -212,8 +230,9 @@ async function api(req, res, url) {
     }
     if (req.method === 'POST' && /^atendentes\/[^/]+\/senha$/.test(p)) {
       const id = p.split('/')[1];
-      const r = await store.redefinirSenha(id);
-      if (r.erro) throw erro(404, r.erro);
+      const b = await corpo(req);
+      const r = await store.redefinirSenha(id, b.senha != null && b.senha !== '' ? b.senha : undefined);
+      if (r.erro) throw erro(r.erro.startsWith('Atendente') ? 404 : 400, r.erro);
       encerraSessoes(id);   // a senha antiga deixa de valer, inclusive nas sessões abertas
       return json(res, 200, r);
     }
@@ -234,7 +253,7 @@ async function api(req, res, url) {
 
     if (rota === 'GET /api/admin/bonus') {
       const mes = validaMes(url);
-      const nomes = new Map((await store.listarAtendentes()).map(a => [a.id, a.nome]));
+      const nomes = new Map((await store.listarAtendentes()).map(a => [a.id, a.exibicao]));
       const lista = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
       return json(res, 200, { mes, bonus: lista.map(b => ({ ...b, nome: nomes.get(b.userId) || '(removido)' })) });
     }

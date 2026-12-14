@@ -3,13 +3,19 @@
 Acompanhamento diário e ranking (gamificação) para o time de atendimento.
 
 - **Admin:** modal com lançamento de resultados, metas e regras, bônus manuais e cadastro de atendentes.
+- **Cadastro em lote:** na aba *Atendentes*, o admin cola os nomes completos (um por linha, login opcional após `;`) e define uma **senha padrão**. Todos entram com ela, são obrigados a trocá-la no primeiro acesso e ficam sem apelido. A senha padrão é digitada na hora e nunca fica no código.
+- **Apelido com moderação:** cada pessoa escolhe o próprio apelido (2 a 24 caracteres, único no time) na área individual. Ele só aparece para o time depois que o admin **aprova** (ou recusa) na aba *Atendentes*; o admin também pode editar ou tirar o apelido a qualquer momento. Enquanto não há apelido aprovado, o painel mostra "Novo jogador", nunca o nome completo. Cadastros antigos, sem apelido, continuam pelo nome.
+- **Senhas:** o admin pode **gerar uma senha temporária** ou **voltar à senha padrão** de qualquer pessoa. Depois de um reset a pessoa é obrigada a criar uma senha própria, **diferente da atual e das últimas 5 que já usou** (guardamos só o hash).
 - **Atendente:** área individual (pontos, indicadores, evolução, notas do CSAT, nível, posição).
 - **Mural do time:** atendentes e administrador deixam recados curtos (140 caracteres, até 5 por dia por atendente); o administrador destaca (fixa no ranking) e apaga qualquer um.
 - **Painel de ranking:** é a página inicial (`/`), aberta a quem tiver o link, só nome e pontos; o ranking (pódio, lista e esteira de ontem) fica no alto e os cartões (mural, missões, evoluções) logo abaixo. O botão **Minha área** (no alto) leva ao login (`/area`): o sistema reconhece administrador (Painel de controle) e atendente (área individual).
 
 ## Gamificação
 
-- **Pontos do dia:** 100 na meta; cada degrau a favor soma, contra tira (0 a 120 por indicador), depois os pesos. Trava: CSAT abaixo do mínimo faz TMA e Produtividade valerem metade.
+- **Pontos do dia:** 100 na meta; cada degrau a favor soma, contra tira (0 a 120 por indicador), depois os pesos. Trava: CSAT abaixo do mínimo faz o TMA valer metade.
+- **Indicadores e pesos padrão:** CSAT 30% · FCR 25% · Qualidade de registro 25% · TMA 20% (tudo ajustável em *Metas e regras*).
+- **Qualidade de registro:** registros feitos no IXC ÷ volume atendido no OPA, em %. Padrão: meta 95%, cada ponto percentual vale ±2. No lançamento o admin informa os dois números (volume do OPA e registros do IXC); o volume deixou de pontuar sozinho.
+- **Bancos antigos:** ao abrir, o sistema cria uma versão de metas a partir do dia com o novo modelo (mantendo as metas de CSAT, FCR e TMA). Dias anteriores mantêm as regras e os pontos que já tinham.
 - **Sequência:** dias seguidos com 100+ pontos. Do 2º dia em diante o dia ganha +5 por dia de sequência (2º: +5, 3º: +10…), teto +25. Folgas/fins de semana não quebram (só um dia abaixo de 100). Recomeça a cada mês.
 - **Bônus manual:** o admin concede pontos (0,1 a 100) com motivo; "Elogio de cliente" libera a conquista 💬. Só soma, nunca tira.
 - **Missão do time:** em cada semana (segunda a domingo), se TODOS os atendentes que lançaram tiverem CSAT semanal (média de todas as notas da semana) igual ou acima da meta, cada um ganha +20 pontos. O bônus só vale com a semana encerrada e cai no mês do último dia lançado dela. O painel público mostra só o andamento ("4 de 6 no alvo"), nunca quem falta.

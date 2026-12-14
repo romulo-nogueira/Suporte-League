@@ -5,17 +5,22 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const INDICADORES = ['csat', 'fcr', 'tma', 'prod'];
+  const INDICADORES = ['csat', 'fcr', 'qual', 'tma'];
+  const INDICADORES_LEGADO = ['csat', 'fcr', 'tma', 'prod'];   // modelo anterior (Produtividade): só para versões de metas antigas
+  const PROD_LEGADO = { nome: 'Produtividade', unidade: 'atend.', menorMelhor: false };
+  /** Indicadores de uma configuração: versões antigas (com "prod" e sem "qual") continuam valendo para os dias que já usavam o modelo antigo. */
+  const indicadoresDe = c => (c && c.indicadores && c.indicadores.prod && !c.indicadores.qual ? INDICADORES_LEGADO : INDICADORES);
 
   // Valores de exemplo; o admin ajusta na aba "Metas e regras".
   const CONFIG_PADRAO = {
     indicadores: {
-      csat: { nome: 'CSAT', unidade: 'nota', meta: 4.5, degrau: 0.1, pontos: 5, peso: 43, menorMelhor: false },
-      fcr: { nome: 'FCR', unidade: '%', meta: 80, degrau: 1, pontos: 2, peso: 35, menorMelhor: false },
-      tma: { nome: 'TMA', unidade: 'seg', meta: 360, degrau: 60, pontos: 2, peso: 17, menorMelhor: true },
-      prod: { nome: 'Produtividade', unidade: 'atend.', meta: 50, degrau: 1, pontos: 1, peso: 5, menorMelhor: false }
+      csat: { nome: 'CSAT', unidade: 'nota', meta: 4.5, degrau: 0.1, pontos: 5, peso: 30, menorMelhor: false },
+      fcr: { nome: 'FCR', unidade: '%', meta: 80, degrau: 1, pontos: 2, peso: 25, menorMelhor: false },
+      // registros feitos no IXC ÷ atendimentos no OPA
+      qual: { nome: 'Qualidade de registro', unidade: '%', meta: 95, degrau: 1, pontos: 2, peso: 25, menorMelhor: false },
+      tma: { nome: 'TMA', unidade: 'seg', meta: 360, degrau: 60, pontos: 2, peso: 20, menorMelhor: true }
     },
-    travaCsatMin: 4.0,   // CSAT médio abaixo disso: TMA e Produtividade valem metade
+    travaCsatMin: 4.0,   // CSAT médio abaixo disso: o TMA vale metade
     teto: 120            // máximo de pontos por indicador
   };
 
@@ -35,19 +40,23 @@
     return Math.max(0, Math.min(teto, p));
   }
 
-  /** entrada: { tmaSeg, notas:{1..5}, fcr, atend }  →  { csatMedia, valores, pontos, trava, total } */
+  /** Qualidade de registro (%): registros no IXC ÷ atendimentos no OPA. NaN se não houver atendimentos. */
+  const qualidade = (registros, atend) => (Number(atend) > 0 && isFinite(Number(registros)) ? Number(registros) / Number(atend) * 100 : NaN);
+
+  /** entrada: { tmaSeg, notas:{1..5}, fcr, atend (volume no OPA), registros (no IXC) }  →  { csatMedia, valores, pontos, trava, total } */
   function calcular(config, entrada) {
     const I = config.indicadores, teto = config.teto;
     const media = csatMedia(entrada.notas);
-    const valores = { csat: media, fcr: Number(entrada.fcr), tma: Number(entrada.tmaSeg), prod: Number(entrada.atend) };
-    if (media == null || INDICADORES.some(k => !isFinite(valores[k]))) return null;
+    const KS = indicadoresDe(config);
+    const valores = { csat: media, fcr: Number(entrada.fcr), tma: Number(entrada.tmaSeg), qual: qualidade(entrada.registros, entrada.atend), prod: Number(entrada.atend) };
+    if (media == null || KS.some(k => !isFinite(valores[k]))) return null;
     const pontos = {};
-    for (const k of INDICADORES) pontos[k] = pontosIndicador(I[k], valores[k], teto);
+    for (const k of KS) pontos[k] = pontosIndicador(I[k], valores[k], teto);
     const trava = media < config.travaCsatMin;
-    if (trava) { pontos.tma /= 2; pontos.prod /= 2; }
+    if (trava) { pontos.tma /= 2; if (pontos.prod != null) pontos.prod /= 2; }
     let total = 0;
-    for (const k of INDICADORES) total += pontos[k] * I[k].peso / 100;
-    for (const k of INDICADORES) pontos[k] = r1(pontos[k]);
+    for (const k of KS) total += pontos[k] * I[k].peso / 100;
+    for (const k of KS) pontos[k] = r1(pontos[k]);
     return { csatMedia: Math.round(media * 100) / 100, valores, pontos, trava, total: r1(total) };
   }
 
@@ -55,7 +64,7 @@
   function validarConfig(c) {
     if (!c || typeof c !== 'object' || !c.indicadores) return 'Configuração inválida.';
     let pesos = 0;
-    for (const k of INDICADORES) {
+    for (const k of indicadoresDe(c)) {
       const i = c.indicadores[k];
       if (!i) return 'Falta o indicador ' + k + '.';
       for (const f of ['meta', 'degrau', 'pontos', 'peso']) if (typeof i[f] !== 'number' || !isFinite(i[f]) || i[f] < 0) return `${i.nome || k}: valor inválido em "${f}".`;
@@ -76,5 +85,5 @@
     return best || (versoes.length ? versoes.reduce((a, b) => (a.from < b.from ? a : b)) : null);
   }
 
-  return { INDICADORES, CONFIG_PADRAO, csatMedia, calcular, validarConfig, configNaData, pontosIndicador };
+  return { INDICADORES, INDICADORES_LEGADO, PROD_LEGADO, indicadoresDe, qualidade, CONFIG_PADRAO, csatMedia, calcular, validarConfig, configNaData, pontosIndicador };
 });

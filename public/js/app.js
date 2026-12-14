@@ -39,7 +39,7 @@
   }
 
   function avatar(u, size = 36) {
-    const a = u.avatar || {}, ini = (u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    const a = u.avatar || {}, ini = (u.exibicao || u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
     return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
   }
 
@@ -79,7 +79,7 @@
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')),
-    h('p', {}, h('b', {}, 'Olá, ' + user.nome.split(' ')[0] + '! '), 'Antes de continuar, crie a sua senha. A senha temporária que você recebeu serve só para este primeiro acesso.'),
+    h('p', {}, h('b', {}, 'Olá, ' + (user.exibicao || user.nome).split(' ')[0] + '! '), 'Antes de continuar, crie a sua senha. A senha temporária que você recebeu serve só para este primeiro acesso.'),
     h('label', { class: 'f' }, 'Senha temporária (a que você recebeu)', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete), msg, btn,
     h('p', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn', type: 'button', onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, 'Sair')))));
     atual.focus();
@@ -164,10 +164,11 @@
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
     const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
+    const apel = h('input', { type: 'text', maxlength: '24', value: user.apelidoPedido || '', placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
-      prev.replaceChildren(avatar({ nome: user.nome, avatar: P }, 56));
+      prev.replaceChildren(avatar({ nome: user.exibicao || user.nome, avatar: P }, 56));
       emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.emoji), title: 'Iniciais', onclick: () => { P.emoji = ''; desenha(); } }, 'Aa'),
         ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(P.emoji === e), onclick: () => { P.emoji = e; desenha(); } }, e)));
       cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(P.cor === c), onclick: () => { P.cor = c; desenha(); } })));
@@ -175,6 +176,7 @@
     async function salvar() {
       msg.textContent = '';
       const dados = { avatar: { emoji: P.emoji, cor: P.cor } };
+      if (user.papel === 'atendente' && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
       if (atual.value || nova.value || repete.value) {
         if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
         if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
@@ -191,7 +193,10 @@
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
         h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
         h('div', { class: 'm-body' },
-          h('div', { class: 'sec', style: 'margin-top:0' }, 'Avatar'),
+          user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
+            h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
+            h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'É o que aparece para o time no ranking. A supervisão aprova antes de valer.')) : '',
+          h('div', { class: 'sec', style: user.papel === 'atendente' ? '' : 'margin-top:0' }, 'Avatar'),
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
           h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
@@ -218,19 +223,19 @@
       const feitos = L.atendentes.filter(a => L.lanc.has(a.id)).length;
       el.resumo.textContent = `${feitos} de ${L.atendentes.length} lançados`;
       el.lista.replaceChildren(...L.atendentes.map(a => h('button', { type: 'button', 'aria-current': String(a.id === L.sel), onclick: () => { L.sel = a.id; desenhaLista(); desenhaForm(); } },
-        avatar(a, 30), h('span', { class: 'nm' }, a.nome), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
+        avatar(a, 30), h('span', { class: 'nm' }, a.exibicao), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
       if (!L.atendentes.length) el.lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo. Cadastre na aba “Atendentes”.'));
     }
 
     function lerForm() {
       const notas = {}; for (const k of [1, 2, 3, 4, 5]) notas[k] = el['n' + k].value === '' ? 0 : num(el['n' + k].value);
       const mm = el.min.value === '' ? 0 : num(el.min.value), ss = el.seg.value === '' ? 0 : num(el.seg.value);
-      return { tmaSeg: el.min.value === '' && el.seg.value === '' ? NaN : mm * 60 + ss, notas, fcr: num(el.fcr.value), atend: num(el.atend.value) };
+      return { tmaSeg: el.min.value === '' && el.seg.value === '' ? NaN : mm * 60 + ss, notas, fcr: num(el.fcr.value), atend: num(el.atend.value), registros: num(el.registros.value) };
     }
 
     function previa() {
       const e = lerForm(), c = S.calcular(L.config, e), I = L.config.indicadores;
-      if (!c || !Number.isInteger(e.atend)) {
+      if (!c || !Number.isInteger(e.atend) || e.atend < 1 || !Number.isInteger(e.registros) || e.registros < 0) {
         el.previa.replaceChildren(h('p', { class: 'muted' }, 'Preencha todos os campos para ver a prévia dos pontos.'));
         el.salvar.disabled = true; return;
       }
@@ -239,12 +244,12 @@
       el.previa.replaceChildren(
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', {}, h('div', { class: 'muted' }, 'Pontos do dia'), h('div', { class: 'tot' }, nf(c.total))), h('div', { class: 'muted' }, `CSAT médio ${nf(c.csatMedia, 2)} (${tot} avaliações)`)),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Indicador'), h('th', {}, 'Resultado'), h('th', {}, 'Meta'), h('th', {}, 'Pontos'), h('th', {}, 'Peso'))),
-          h('tbody', {}, S.INDICADORES.map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
+          h('tbody', {}, S.indicadoresDe(L.config).map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
             h('td', {}, nf(c.pontos[k]) + (c.trava && (k === 'tma' || k === 'prod') ? ' ½' : '')), h('td', {}, I[k].peso + '%'))))),
-        c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então TMA e Produtividade valem metade (½).`) || '');
+        c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então o TMA vale metade (½).`) || '');
     }
     const soma5 = n => [1, 2, 3, 4, 5].reduce((s, k) => s + (n[k] || 0), 0);
-    const fmtVal = (k, v) => k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' ? nf(v, 1) + '%' : nf(v, 0);
+    const fmtVal = (k, v) => k === 'tma' ? fmtMMSS(v) : k === 'csat' ? nf(v, 2) : k === 'fcr' || k === 'qual' ? nf(v, 1) + '%' : nf(v, 0);
 
     function desenhaForm() {
       const u = L.atendentes.find(a => a.id === L.sel);
@@ -252,14 +257,16 @@
       const reg = L.lanc.get(u.id);
       const campo = (id, rotulo, attrs) => { el[id] = h('input', { type: 'number', inputmode: 'decimal', oninput: previa, ...attrs }); return h('label', { class: 'f' }, rotulo, el[id]); };
       el.form.replaceChildren(
-        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.nome), h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
+        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.exibicao !== u.nome ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
         h('div', { class: 'sec' }, 'TMA (tempo médio de atendimento)'),
         h('div', { class: 'mmss' }, (el.min = h('input', { type: 'number', min: '0', inputmode: 'numeric', 'aria-label': 'Minutos', oninput: previa })), h('span', { class: 'muted' }, 'min'),
           (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
         h('div', { class: 'sec' }, 'CSAT — quantidade de avaliações por nota'),
         h('div', { class: 'notas' }, [5, 4, 3, 2, 1].map(k => campo('n' + k, 'Nota ' + k, { min: '0', step: '1' }))),
-        h('div', { class: 'sec' }, 'FCR e produtividade'),
-        h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' }), campo('atend', 'Atendimentos (quantidade)', { min: '0', step: '1' })),
+        h('div', { class: 'sec' }, 'FCR'),
+        h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' })),
+        h('div', { class: 'sec' }, 'Qualidade de registro (OPA × IXC)'),
+        h('div', { class: 'grid2' }, campo('atend', 'Volume atendido no OPA', { min: '1', step: '1' }), campo('registros', 'Registros feitos no IXC', { min: '0', step: '1' })),
         (el.previa = h('div', { class: 'prev' })),
         h('div', { class: 'row end' },
           reg ? h('button', { class: 'btn danger', type: 'button', onclick: remover }, 'Excluir lançamento') : null,
@@ -267,7 +274,7 @@
       if (reg) {
         el.min.value = Math.floor(reg.tmaSeg / 60); el.seg.value = Math.round(reg.tmaSeg % 60);
         for (const k of [1, 2, 3, 4, 5]) el['n' + k].value = reg.notas[k];
-        el.fcr.value = reg.fcr; el.atend.value = reg.atend;
+        el.fcr.value = reg.fcr; el.atend.value = reg.atend; el.registros.value = reg.registros != null ? reg.registros : '';
       }
       previa();
     }
@@ -278,7 +285,7 @@
       try {
         const r = await api('PUT', '/admin/lancamentos', { data: L.data, userId: L.sel, ...e });
         L.lanc.set(L.sel, r.entrada);
-        const nome = L.atendentes.find(a => a.id === L.sel).nome;
+        const nome = L.atendentes.find(a => a.id === L.sel).exibicao;
         const prox = L.atendentes.find(a => !L.lanc.has(a.id));
         toast(`Salvo: ${nome} — ${nf(r.entrada.total)} pontos.`);
         if (prox) L.sel = prox.id;
@@ -305,6 +312,7 @@
     const vigenteHoje = S.configNaData(versoes, hoje());
     const editando = sel && versoes.find(v => v.from === sel);   // versão escolhida na lista; senão, a que vale hoje
     const atual = (editando || vigenteHoje).config;
+    const KS = S.indicadoresDe(atual);
     const campos = {};
     const frase = h('div', {});
     const somaEl = h('div', { class: 'aviso' });
@@ -315,7 +323,7 @@
 
     const lerConfig = () => {
       const c = { indicadores: {}, travaCsatMin: num(trava.value), teto: num(teto.value) };
-      for (const k of S.INDICADORES) {
+      for (const k of KS) {
         const base = atual.indicadores[k];
         c.indicadores[k] = { ...base, meta: k === 'tma' ? parseMMSS(campos[k].meta.value) : num(campos[k].meta.value), degrau: k === 'tma' ? num(campos[k].degrau.value) * 60 : num(campos[k].degrau.value), pontos: num(campos[k].pontos.value), peso: num(campos[k].peso.value) };
       }
@@ -323,23 +331,23 @@
     };
     function atualiza() {
       const c = lerConfig();
-      const soma = S.INDICADORES.reduce((s, k) => s + (c.indicadores[k].peso || 0), 0);
+      const soma = KS.reduce((s, k) => s + (c.indicadores[k].peso || 0), 0);
       const ok = Math.abs(soma - 100) < 0.001;
       somaEl.className = 'aviso ' + (ok ? 'ok' : 'bad');
       somaEl.textContent = ok ? 'Pesos somam 100%.' : `Os pesos somam ${nf(soma, 1)}%. Ajuste para fechar 100% antes de salvar.`;
       salvar.disabled = !ok;
-      frase.replaceChildren(...S.INDICADORES.map(k => {
+      frase.replaceChildren(...KS.map(k => {
         const i = c.indicadores[k];
         const dg = k === 'tma' ? i.degrau / 60 : i.degrau;   // TMA: degrau em minutos na tela
         const um = dg === 1;
-        const un = k === 'tma' ? (um ? ' minuto' : ' minutos') : k === 'fcr' ? (um ? ' ponto percentual' : ' pontos percentuais') : k === 'csat' ? '' : (um ? ' atendimento' : ' atendimentos');
+        const un = k === 'tma' ? (um ? ' minuto' : ' minutos') : k === 'fcr' || k === 'qual' ? (um ? ' ponto percentual' : ' pontos percentuais') : k === 'csat' ? '' : (um ? ' atendimento' : ' atendimentos');
         const dir = i.menorMelhor ? 'abaixo' : 'acima';
         const pts = String(i.pontos).replace('.', ',') + (i.pontos === 1 ? ' ponto' : ' pontos');
         return h('p', { class: 'muted', style: 'margin:3px 0' }, `${i.nome}: cada ${nf(dg, 2).replace(/,?0+$/, '')}${un} ${dir} da meta vale +${pts} (e o contrário tira o mesmo).`);
       }));
     }
     const input = (k, f, val, attrs) => (campos[k][f] = h('input', { type: attrs && attrs.type || 'number', step: 'any', min: '0', value: val, oninput: atualiza, 'aria-label': `${atual.indicadores[k].nome} ${f}`, ...attrs }));
-    const linhas = S.INDICADORES.map(k => {
+    const linhas = KS.map(k => {
       const i = atual.indicadores[k]; campos[k] = {};
       return h('tr', {}, h('td', {}, h('b', {}, i.nome), h('div', { class: 'muted' }, k === 'tma' ? 'menor é melhor · meta em mm:ss' : i.unidade)),
         h('td', {}, input(k, 'meta', k === 'tma' ? fmtMMSS(i.meta) : i.meta, k === 'tma' ? { type: 'text' } : {})),
@@ -369,7 +377,7 @@ Salvar mesmo assim?`)) return;
       h('div', { class: 'grid2' },
         h('label', { class: 'f' }, 'CSAT mínimo da trava de qualidade', trava), h('label', { class: 'f' }, 'Teto de pontos por indicador', teto),
         h('label', { class: 'f' }, 'Vale a partir de', vigencia)),
-      h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, TMA e Produtividade valem metade. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
+      h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, o TMA vale metade. Qualidade de registro = registros feitos no IXC ÷ volume atendido no OPA. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
       msg, h('div', { class: 'row end' }, salvar),
       h('div', { class: 'sec' }, 'Versões de metas'),
       h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Cada versão vale da sua data até a data da próxima. Para corrigir, clique em Editar, ajuste e salve com a mesma data. A que está marcada como “vale hoje” é a que o painel usa agora.'),
@@ -377,7 +385,7 @@ Salvar mesmo assim?`)) return;
         const i = v.config.indicadores, tag = v.from === vigenteHoje.from ? ' · vale hoje' : v.from > hoje() ? ' · futura' : '';
         return h('div', { class: 'row', style: 'align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)' },
           h('div', { style: 'flex:1;min-width:200px' }, h('b', {}, 'desde ' + v.from.split('-').reverse().join('/')), h('span', { class: 'muted' }, tag),
-            h('div', { class: 'muted' }, `CSAT ${nf(i.csat.meta, 1)} · FCR ${nf(i.fcr.meta, 0)}% · TMA ${fmtMMSS(i.tma.meta)} · Prod. ${nf(i.prod.meta, 0)}`)),
+            h('div', { class: 'muted' }, `CSAT ${nf(i.csat.meta, 1)} · FCR ${nf(i.fcr.meta, 0)}% · ${i.qual ? `Qualid. ${nf(i.qual.meta, 0)}%` : `Prod. ${nf(i.prod.meta, 0)}`} · TMA ${fmtMMSS(i.tma.meta)}`)),
           h('button', { class: 'btn', type: 'button', 'aria-pressed': String(!!editando && editando.from === v.from), onclick: () => abaMetas(root, v.from) }, 'Editar'),
           versoes.length > 1 ? h('button', { class: 'link-excluir', type: 'button', onclick: async () => {
             if (!confirm('Excluir as metas “desde ' + v.from.split('-').reverse().join('/') + '”?\n\nOs dias já lançados mantêm os pontos que já foram calculados.')) return;
@@ -412,7 +420,7 @@ Salvar mesmo assim?`)) return;
     }
 
     B.atendentes = (await api('GET', '/admin/atendentes')).atendentes.filter(a => a.ativo);
-    f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.nome)));
+    f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.exibicao)));
     f.data = h('input', { type: 'date', value: hoje() });
     f.tipo = h('select', { onchange: () => { f.pontos.value = f.tipo.value === 'elogio' ? 10 : 5; } }, h('option', { value: 'elogio' }, '💬 Elogio de cliente'), h('option', { value: 'outro' }, 'Outro bônus'));
     f.motivo = h('input', { type: 'text', maxlength: '120', placeholder: 'Opcional (ex.: elogio no atendimento de 08/12)' });
@@ -433,7 +441,13 @@ Salvar mesmo assim?`)) return;
   }
 
   /* ----- aba 3: atendentes ----- */
-  const EMOJIS = ['🦊', '🐼', '🦁', '🐯', '🐸', '🐙', '🦉', '🐬', '🦄', '🐧', '🐢', '🦋', '🚀', '⭐', '🔥', '🎯'];
+  // avatares com energia de liga: heróis, games, troféus e poder (só emojis de um caractere, para não quebrar no limite de 2 do servidor)
+  /** Como a supervisão identifica alguém: apelido (nome completo). */
+  const rotulo = u => (u.exibicao !== u.nome ? `${u.exibicao} (${u.nome})` : u.nome);
+  const EMOJIS = ['🦸', '🦹', '🧙', '🥷', '🧛', '🧝', '🤖', '👽', '👾',
+    '🎮', '⚔️', '🛡️', '🏹', '👑', '🏆', '🥇', '💎',
+    '⚡', '🔥', '🚀', '💥', '🌟', '☄️',
+    '😎', '🤩', '🦾', '🧠', '💪', '🎧', '🥊', '⚽', '🏎️'];
   const CORES = ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'];
 
   async function abaAtendentes(root) {
@@ -444,10 +458,10 @@ Salvar mesmo assim?`)) return;
     function desenhaLista() {
       f.lista.replaceChildren(h('button', { type: 'button', class: 'btn', style: 'margin-bottom:6px', onclick: () => { A.sel = null; desenhaForm(); desenhaLista(); } }, '+ Novo atendente'),
         ...A.lista.map(a => h('button', { type: 'button', 'aria-current': String(a.id === A.sel), onclick: () => { A.sel = a.id; desenhaForm(); desenhaLista(); } },
-          avatar(a, 30), h('span', { class: 'nm' }, a.nome), a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
+          avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.exibicao !== a.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), a.apelidoPedido ? h('span', { class: 'tag', title: 'Apelido aguardando aprovação' }, '⏳ apelido') : null, a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
     }
     function desenhaAvatar() {
-      f.prev.replaceChildren(avatar({ nome: f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
+      f.prev.replaceChildren(avatar({ nome: f.apelido.value.trim() || f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
       f.emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!A.emoji), title: 'Iniciais', onclick: () => { A.emoji = ''; desenhaAvatar(); } }, 'Aa'),
         ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(A.emoji === e), onclick: () => { A.emoji = e; desenhaAvatar(); } }, e)));
       f.cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(A.cor === c), onclick: () => { A.cor = c; desenhaAvatar(); } })));
@@ -456,14 +470,19 @@ Salvar mesmo assim?`)) return;
       const u = A.lista.find(a => a.id === A.sel);
       A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
+      f.apelido = h('input', { type: 'text', maxlength: '24', value: u ? u.apelido : '', placeholder: 'Ex.: Thigas', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
       f.ativo = h('input', { type: 'checkbox', ...(u ? (u.ativo ? { checked: true } : {}) : { checked: true }) });
       f.prev = h('div'); f.emojis = h('div', { class: 'emojis' }); f.cores = h('div', { class: 'cores' }); f.msg = h('p', { class: 'err', role: 'alert' });
       f.form.replaceChildren(
         h('h3', { style: 'margin-bottom:12px' }, u ? 'Editar atendente' : 'Novo atendente'),
-        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome (aparece no ranking)', f.nome), h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
-        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: novaSenha }, '🔑 Gerar nova senha temporária'),
-          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso.'))
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome completo (só a supervisão vê)', f.nome), h('label', { class: 'f' }, 'Apelido (aparece no ranking e no painel)', f.apelido, h('span', { class: 'muted' }, 'Deixe em branco para a pessoa escolher.'))),
+        h('div', { class: 'grid2', style: 'margin-top:10px' }, h('label', { class: 'f' }, 'Usuário (login)', f.usuario)),
+        u && u.apelidoPedido ? h('div', { class: 'aviso', style: 'margin-top:10px' }, h('b', {}, 'Apelido sugerido pela pessoa: ' + u.apelidoPedido), h('div', { class: 'row', style: 'margin-top:8px' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => moderar('aprovar') }, '✔ Aprovar'), h('button', { class: 'btn danger', type: 'button', onclick: () => moderar('recusar') }, '✖ Recusar'))) : '',
+        u && !u.apelido ? h('p', { class: 'muted', style: 'margin:6px 0 0' }, u.semApelido ? 'Sem apelido: o painel mostra "Novo jogador" até a pessoa escolher e você aprovar.' : 'Sem apelido: o painel mostra o nome completo. Preencha para trocar.') : '',
+        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(false) }, '🔑 Gerar nova senha temporária'), h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(true) }, '↩ Voltar à senha padrão'),
+          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso, diferente das que já usou.'))
           : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
         h('div', { class: 'sec' }, 'Avatar'),
         h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
@@ -477,20 +496,30 @@ Salvar mesmo assim?`)) return;
     function mostraSenha(u, senha) {
       const copiar = h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard.writeText(senha).then(() => toast('Senha copiada.'), () => toast('Não consegui copiar: selecione e copie à mão.')); } }, '📋 Copiar senha');
       const caixa = h('div', { class: 'senha-temp', role: 'status' },
-        h('b', {}, 'Senha temporária de ' + u.nome), h('div', { class: 'senha-valor' }, senha),
+        h('b', {}, 'Senha temporária de ' + rotulo(u)), h('div', { class: 'senha-valor' }, senha),
         h('p', { class: 'muted', style: 'margin:6px 0 10px' }, 'Usuário: ' + u.usuario + '. Repasse à pessoa (ela cria a própria senha no primeiro acesso). Esta senha não aparece de novo: se perder, gere outra.'),
         h('div', { class: 'row' }, copiar, h('button', { class: 'btn', type: 'button', onclick: () => caixa.remove() }, 'Já anotei')));
       f.form.prepend(caixa);
     }
-    async function novaSenha() {
+    async function novaSenha(padrao) {
       const u = A.lista.find(a => a.id === A.sel);
-      if (!u || !confirm('Gerar uma nova senha temporária para ' + u.nome + '?\n\nA senha atual deixa de valer e ' + u.nome.split(' ')[0] + ' será desconectado(a).')) return;
-      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha'); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      if (!u) return;
+      let corpo = {};
+      if (padrao) {
+        const sp = prompt('Senha padrão para ' + rotulo(u) + ' (mínimo 8 caracteres).\nA pessoa será obrigada a trocá-la no próximo acesso:');
+        if (sp == null) return;
+        corpo = { senha: sp };
+      } else if (!confirm('Gerar uma nova senha temporária para ' + rotulo(u) + '?\n\nA senha atual deixa de valer e ' + u.exibicao.split(' ')[0] + ' será desconectado(a).')) return;
+      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha', corpo); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      catch (e) { f.msg.textContent = e.message; }
+    }
+    async function moderar(acao) {
+      try { await api('POST', `/admin/atendentes/${A.sel}/apelido`, { acao }); toast(acao === 'aprovar' ? 'Apelido aprovado.' : 'Apelido recusado: a pessoa pode sugerir outro.'); await carregar(); desenhaLista(); desenhaForm(); }
       catch (e) { f.msg.textContent = e.message; }
     }
     async function excluir() {
       const u = A.lista.find(a => a.id === A.sel);
-      if (!u || !confirm(`Excluir ${u.nome} para sempre?
+      if (!u || !confirm(`Excluir ${rotulo(u)} para sempre?
 
 Os lançamentos e bônus dele(a) também serão apagados e não dá para desfazer.
 Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
@@ -501,7 +530,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     }
     async function salvar() {
       f.msg.textContent = '';
-      const dados = { nome: f.nome.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
+      const dados = { nome: f.nome.value, apelido: f.apelido.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
       try {
         const r = A.sel ? await api('PUT', '/admin/atendentes/' + A.sel, dados) : await api('POST', '/admin/atendentes', dados);
         toast(A.sel ? 'Atendente atualizado.' : 'Atendente cadastrado.');
@@ -528,7 +557,45 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
       } catch (e) { f.demo.textContent = e.message; f.btnDemo.disabled = false; }
     }
     f.btnDemo = h('button', { class: 'btn', type: 'button', onclick: () => demo(!temDemo) }, temDemo ? '🧹 Remover demonstração' : '🎬 Carregar demonstração');
-    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnDemo, f.demo), h('div', { class: 'split' }, f.lista, f.form));
+    async function limparTudo() {
+      const n = A.lista.length;
+      if (!n) { toast('Não há atendentes cadastrados.'); return; }
+      if (prompt(`Isto apaga PARA SEMPRE os ${n} atendentes (reais, de teste e de demonstração), com todos os lançamentos, bônus e recados deles. O administrador, as metas e as missões extras ficam.\n\nPara confirmar, digite LIMPAR:`) !== 'LIMPAR') { toast('Limpeza cancelada.'); return; }
+      try {
+        const r = await api('POST', '/admin/limpar-atendentes', { confirmacao: 'LIMPAR' });
+        toast(`Limpeza concluída: ${r.atendentes} atendentes, ${r.lancamentos} lançamentos, ${r.bonus} bônus e ${r.recados} recados apagados.`);
+        abaAtendentes(root);
+      } catch (e) { toast(e.message); }
+    }
+    f.lote = h('div');
+    async function cadastrarLote() {
+      const texto = h('textarea', { rows: '7', placeholder: 'Um por linha:\nAna Souza\nJoão Pedro Lopes\nMaria Clara; maria.clara   (login opcional)', style: 'width:100%' });
+      const senha = h('input', { type: 'text', autocomplete: 'off', placeholder: 'mínimo 8 caracteres' });
+      const saida = h('div');
+      const criar = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        criar.disabled = true; saida.replaceChildren();
+        try {
+          const r = await api('POST', '/admin/atendentes/lote', { texto: texto.value, senha: senha.value });
+          const lista = r.criados.map(c => `${c.nome}\t${c.usuario}`).join('\n');
+          saida.replaceChildren(
+            h('div', { class: 'senha-temp', role: 'status' }, h('b', {}, `${r.criados.length} atendente(s) criado(s)`),
+              h('p', { class: 'muted', style: 'margin:6px 0' }, 'Todos entram com a senha padrão que você digitou e são obrigados a trocá-la no primeiro acesso. Depois escolhem o apelido, que você aprova aqui. Esta lista não aparece de novo.'),
+              h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Nome'), h('th', {}, 'Usuário (login)'))), h('tbody', {}, r.criados.map(c => h('tr', {}, h('td', {}, c.nome), h('td', {}, c.usuario))))),
+              h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', onclick: () => navigator.clipboard.writeText(lista).then(() => toast('Lista copiada.'), () => toast('Não consegui copiar.')) }, '📋 Copiar lista'))),
+            r.erros.length ? h('div', { class: 'aviso bad' }, h('b', {}, 'Não criados:'), ...r.erros.map(e => h('div', {}, `Linha ${e.linha} (${e.texto}): ${e.erro}`))) : '');
+          await carregar(); desenhaLista();
+        } catch (e) { saida.replaceChildren(h('p', { class: 'err' }, e.message)); }
+        criar.disabled = false;
+      } }, 'Criar atendentes');
+      f.lote.replaceChildren(h('div', { class: 'card', style: 'margin-bottom:12px' }, h('b', {}, 'Cadastro em lote'),
+        h('p', { class: 'muted', style: 'margin:4px 0 8px' }, 'Cole os nomes completos, um por linha. O login é gerado a partir do nome (ex.: ana.souza). O apelido fica em branco: cada pessoa escolhe o seu e você aprova.'),
+        h('label', { class: 'f' }, 'Nomes', texto), h('label', { class: 'f', style: 'margin-top:8px;max-width:320px' }, 'Senha padrão (igual para todos)', senha),
+        h('div', { class: 'row end', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', onclick: () => f.lote.replaceChildren() }, 'Fechar'), criar), saida));
+      texto.focus();
+    }
+    f.btnLote = h('button', { class: 'btn', type: 'button', onclick: cadastrarLote }, '📋 Cadastro em lote');
+    f.btnLimpar = h('button', { class: 'btn danger', type: 'button', onclick: limparTudo }, '🗑️ Limpar todos os atendentes');
+    root.replaceChildren(h('div', { class: 'row', style: 'align-items:center;margin-bottom:12px;gap:12px' }, f.btnLote, f.btnDemo, f.btnLimpar, f.demo), f.lote, h('div', { class: 'split' }, f.lista, f.form));
     desenhaLista(); desenhaForm();
   }
 
@@ -603,7 +670,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     // no celular só o ícone aparece (o texto some via CSS); title/aria-label mantêm o significado
     const rot = (ic, txt, extra) => [h('span', { 'aria-hidden': 'true' }, ic), h('span', { class: 'rtxt' }, ' ' + txt)];
     const minhaArea = h('button', { class: 'btn primary', title: 'Minha área', 'aria-label': 'Minha área', onclick: () => location.assign('/area') }, rot('👤', 'Minha área'));
-    const nomeSair = 'Sair (' + (user && user.nome) + ')';
+    const nomeSair = 'Sair (' + (user && (user.exibicao || user.nome)) + ')';
     const sair = h('button', { class: 'btn', title: nomeSair, 'aria-label': nomeSair, onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, rot('🚪', nomeSair));
     // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },

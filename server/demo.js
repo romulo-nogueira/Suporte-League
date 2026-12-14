@@ -5,13 +5,13 @@
 const crypto = require('crypto');
 
 const TIME = [
-  ['Ana Souza', 'ana', '🦊', '#1FA463'], ['Bruno Lima', 'bruno', '🐼', '#2F6FDE'], ['Carla Dias', 'carla', '🦁', '#E08A00'],
-  ['Diego Alves', 'diego', '🐙', '#8A63D2'], ['Elisa Ramos', 'elisa', '🦄', '#C2417B'], ['Felipe Costa', 'felipe', '🐬', '#18A0B0'],
-  ['Gabriela Nunes', 'gabriela', '🐯', '#D9534F'], ['Heitor Martins', 'heitor', '🐻', '#6B8E23'], ['Isabela Rocha', 'isabela', '🦉', '#7B68EE'],
-  ['João Pedro Lopes', 'joaopedro', '🐺', '#2E8B8B'], ['Karina Teixeira', 'karina', '🦋', '#E75480'], ['Lucas Moreira', 'lucas', '🐢', '#3C8D2F'],
-  ['Marina Araújo', 'marina', '🐳', '#B8860B'], ['Nicolas Freitas', 'nicolas', '🦅', '#4169E1'], ['Olívia Barros', 'olivia', '🐰', '#C71585'],
-  ['Paulo Cardoso', 'paulo', '🦈', '#1E90FF'], ['Queila Mendes', 'queila', '🐝', '#DAA520'], ['Rafael Pires', 'rafael', '🦖', '#2F4F4F'],
-  ['Sofia Batista', 'sofia', '🦜', '#FF7F50'], ['Thiago Ribeiro', 'thiago', '🐧', '#5F9EA0'],
+  ['Ana Souza', 'ana', 'Aninha', '🦸', '#1FA463'], ['Bruno Lima', 'bruno', 'Brunão', '🥷', '#2F6FDE'], ['Carla Dias', 'carla', 'CarlaFlash', '👑', '#E08A00'],
+  ['Diego Alves', 'diego', 'DiegoPro', '🤖', '#8A63D2'], ['Elisa Ramos', 'elisa', 'Eli', '🤩', '#C2417B'], ['Felipe Costa', 'felipe', 'Felps', '💎', '#18A0B0'],
+  ['Gabriela Nunes', 'gabriela', 'Gabi', '⚔️', '#D9534F'], ['Heitor Martins', 'heitor', 'Heitor10', '💪', '#6B8E23'], ['Isabela Rocha', 'isabela', 'Isa', '🧙', '#7B68EE'],
+  ['João Pedro Lopes', 'joaopedro', 'JP', '🧛', '#2E8B8B'], ['Karina Teixeira', 'karina', 'Kah', '☄️', '#E75480'], ['Lucas Moreira', 'lucas', 'Lukinha', '🛡️', '#3C8D2F'],
+  ['Marina Araújo', 'marina', 'Mari', '🏆', '#B8860B'], ['Nicolas Freitas', 'nicolas', 'Nick', '🚀', '#4169E1'], ['Olívia Barros', 'olivia', 'Oli', '😎', '#C71585'],
+  ['Paulo Cardoso', 'paulo', 'PauloX', '🥊', '#1E90FF'], ['Queila Mendes', 'queila', 'Queen', '⚡', '#DAA520'], ['Rafael Pires', 'rafael', 'Rafa', '👾', '#2F4F4F'],
+  ['Sofia Batista', 'sofia', 'Sofi', '🎸', '#FF7F50'], ['Thiago Ribeiro', 'thiago', 'Thigas', '🎧', '#5F9EA0'],
 ];
 const RECADOS = [
   'Bora bater a meta da semana, time! 💪', 'Parabéns a todos pelo CSAT de ontem! 🎉', 'Quem topa a missão extra de FCR?',
@@ -26,8 +26,8 @@ async function carregarDemo(store) {
   for (const [, usuario] of TIME) if (await store.userByLogin(usuario)) return { erro: `O usuário "${usuario}" já existe: remova-o antes de carregar a demonstração.` };
   const senha = 'demo' + crypto.randomInt(100000, 999999);
   const ids = [];
-  for (const [nome, usuario, emoji, cor] of TIME) {
-    const r = await store.criarUsuario({ nome, usuario, senha, avatar: { emoji, cor } });
+  for (const [nome, usuario, apelido, emoji, cor] of TIME) {
+    const r = await store.criarUsuario({ nome, apelido, usuario, senha, avatar: { emoji, cor } });
     if (r.erro) { await removerDemo(store); return { erro: r.erro }; }
     const u = await store.userById(r.user.id);
     await store._gravarUser({ ...u, demo: true });
@@ -40,7 +40,7 @@ async function carregarDemo(store) {
     await store.lancar(dias[di], ids[i], {
       tmaSeg: 300 + (i * 37) % 200 + n * 10,
       notas: { 5: 6 + (i % 7) + n, 4: 4 + n % 3, 3: n % 2, 2: 0, 1: i === 5 && n === 4 ? 2 : 0 },
-      fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di,
+      fcr: Math.min(98, 60 + (i * 5) % 35 + n * 2), atend: 40 + (i % 9) * 3 + di, registros: Math.round((40 + (i % 9) * 3 + di) * (0.88 + ((i * 7 + n) % 12) / 100)),
     });
   }
   for (let k = 0; k < RECADOS.length; k++) await store.criarComentario(await store.userById(ids[k * 3]), RECADOS[k]);

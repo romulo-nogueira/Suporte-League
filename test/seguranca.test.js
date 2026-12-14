@@ -34,13 +34,14 @@ const login = (usuario, senha, ip) => req('POST', '/api/login', { body: { usuari
   const adm = await login('chefe', 'senhaforte123');
   assert.strictEqual(adm.s, 200); assert.ok(/Secure/.test((await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: 'chefe', senha: 'senhaforte123' }) })).headers.get('set-cookie'))); t('login do admin; cookie com Secure');
   const A = adm.cookie;
-  assert.strictEqual((await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'X', usuario: 'xx1', senha: 'abc12345' }, headers: { Origin: 'https://site-malicioso.example' } })).s, 403); t('pedido de outra origem é recusado');
+  assert.strictEqual((await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'X', apelido: 'Xis', usuario: 'xx1', senha: 'abc12345' }, headers: { Origin: 'https://site-malicioso.example' } })).s, 403); t('pedido de outra origem é recusado');
+  assert.strictEqual((await req('POST', '/api/admin/limpar-atendentes', { cookie: A, body: {} })).s, 400); t('limpar atendentes exige a confirmação LIMPAR');
   assert.strictEqual((await req('POST', '/api/admin/atendentes', { cookie: A, raw: '{"nome":"X"}', headers: { 'Content-Type': 'text/plain' } })).s, 415); t('corpo que não é JSON é recusado');
 
   // senha temporária gerada pelo sistema (a senha digitada pelo admin é ignorada)
-  const ana = await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Ana', usuario: 'ana', senha: 'abc' } });
+  const ana = await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Ana', apelido: 'Aninha', usuario: 'ana', senha: 'abc' } });
   assert.ok(ana.j.user && /^[A-Za-z2-9]{10}$/.test(ana.j.senhaTemporaria) && ana.j.user.trocarSenha === true); t('atendente novo recebe senha temporária de 10 caracteres e fica marcado para trocar');
-  const ana2 = await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Ana 2', usuario: 'ana2' } });
+  const ana2 = await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Ana 2', apelido: 'Ana2', usuario: 'ana2' } });
   assert.notStrictEqual(ana2.j.senhaTemporaria, ana.j.senhaTemporaria); t('cada atendente recebe uma senha temporária diferente');
   const tempAna = ana.j.senhaTemporaria;
 
@@ -78,7 +79,7 @@ const login = (usuario, senha, ip) => req('POST', '/api/login', { body: { usuari
   assert.strictEqual(ine.s, 401); assert.strictEqual(ine.j.erro, 'Usuário ou senha incorretos.'); t('usuário inexistente recebe a mesma resposta');
 
   // sessões encerradas ao redefinir a senha / desativar
-  const biaR = (await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Bia', usuario: 'bia' } })).j, bia = biaR.user;
+  const biaR = (await req('POST', '/api/admin/atendentes', { cookie: A, body: { nome: 'Bia', apelido: 'Bia10', usuario: 'bia' } })).j, bia = biaR.user;
   const sx = await login('bia', biaR.senhaTemporaria, '10.1.1.0');
   assert.ok((await req('PUT', '/api/meu-perfil', { cookie: sx.cookie, body: { senhaAtual: biaR.senhaTemporaria, novaSenha: 'abc12345' } })).j.user);
   const s1 = await login('bia', 'abc12345', '10.1.1.1'), s2 = await login('bia', 'abc12345', '10.1.1.2');
