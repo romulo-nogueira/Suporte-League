@@ -40,7 +40,7 @@
 
   function avatar(u, size = 36) {
     const a = u.avatar || {}, ini = (u.exibicao || u.nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
-    return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
+    return h('span', { class: 'av' + (a.boneco ? ' boneco' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.boneco && Bonecos.ehBoneco(a.boneco) ? Bonecos.elemento(a.boneco) : ini);
   }
 
   window.UI = { h, api, nf, avatar, fmtMMSS, hoje, toast, abrirPerfil, muralCard };
@@ -159,7 +159,7 @@
   /* ---------- modal "Meu perfil": o próprio usuário troca avatar e senha ---------- */
   function abrirPerfil(user, aoSalvar) {
     const prevFocus = document.activeElement;
-    const P = { emoji: (user.avatar || {}).emoji || '', cor: (user.avatar || {}).cor || CORES[0] };
+    const P = { boneco: (user.avatar || {}).boneco || '', cor: (user.avatar || {}).cor || CORES[0] };
     const prev = h('div'), emojis = h('div', { class: 'emojis' }), cores = h('div', { class: 'cores' }), msg = h('p', { class: 'err', role: 'alert' });
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
     const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
@@ -169,13 +169,13 @@
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
       prev.replaceChildren(avatar({ nome: user.exibicao || user.nome, avatar: P }, 56));
-      emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.emoji), title: 'Iniciais', onclick: () => { P.emoji = ''; desenha(); } }, 'Aa'),
-        ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(P.emoji === e), onclick: () => { P.emoji = e; desenha(); } }, e)));
+      emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.boneco), title: 'Iniciais', onclick: () => { P.boneco = ''; desenha(); } }, 'Aa'),
+        ...Bonecos.LISTA.map(id => h('button', { type: 'button', class: 'bn', 'aria-pressed': String(P.boneco === id), title: Bonecos.nomeDe(id), 'aria-label': Bonecos.nomeDe(id), style: `--bg:${P.cor}`, onclick: () => { P.boneco = id; desenha(); } }, Bonecos.elemento(id))));
       cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(P.cor === c), onclick: () => { P.cor = c; desenha(); } })));
     }
     async function salvar() {
       msg.textContent = '';
-      const dados = { avatar: { emoji: P.emoji, cor: P.cor } };
+      const dados = { avatar: { boneco: P.boneco, cor: P.cor } };
       if (user.papel === 'atendente' && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
       if (atual.value || nova.value || repete.value) {
         if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
@@ -441,17 +441,10 @@ Salvar mesmo assim?`)) return;
   }
 
   /* ----- aba 3: atendentes ----- */
-  // avatares com energia de liga: heróis, games, troféus e poder (só emojis de um caractere, para não quebrar no limite de 2 do servidor)
-  /** Como a supervisão identifica alguém: apelido (nome completo). */
-  const rotulo = u => (u.exibicao !== u.nome ? `${u.exibicao} (${u.nome})` : u.nome);
-  const EMOJIS = ['🦸', '🦹', '🧙', '🥷', '🧛', '🧝', '🤖', '👽', '👾',
-    '🎮', '⚔️', '🛡️', '🏹', '👑', '🏆', '🥇', '💎',
-    '⚡', '🔥', '🚀', '💥', '🌟', '☄️',
-    '😎', '🤩', '🦾', '🧠', '💪', '🎧', '🥊', '⚽', '🏎️'];
   const CORES = ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'];
 
   async function abaAtendentes(root) {
-    const A = { lista: [], sel: null, emoji: '', cor: CORES[0] };
+    const A = { lista: [], sel: null, boneco: '', cor: CORES[0] };
     const f = {};
 
     async function carregar() { A.lista = (await api('GET', '/admin/atendentes')).atendentes; }
@@ -461,14 +454,14 @@ Salvar mesmo assim?`)) return;
           avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.exibicao !== a.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), a.apelidoPedido ? h('span', { class: 'tag', title: 'Apelido aguardando aprovação' }, '⏳ apelido') : null, a.ativo ? null : h('span', { class: 'tag off' }, 'inativo'), a.demo ? h('span', { class: 'tag off' }, 'demo') : null)));
     }
     function desenhaAvatar() {
-      f.prev.replaceChildren(avatar({ nome: f.apelido.value.trim() || f.nome.value.trim() || '··', avatar: { emoji: A.emoji, cor: A.cor } }, 56));
-      f.emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!A.emoji), title: 'Iniciais', onclick: () => { A.emoji = ''; desenhaAvatar(); } }, 'Aa'),
-        ...EMOJIS.map(e => h('button', { type: 'button', 'aria-pressed': String(A.emoji === e), onclick: () => { A.emoji = e; desenhaAvatar(); } }, e)));
+      f.prev.replaceChildren(avatar({ nome: f.apelido.value.trim() || f.nome.value.trim() || '··', avatar: { boneco: A.boneco, cor: A.cor } }, 56));
+      f.emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!A.boneco), title: 'Iniciais', onclick: () => { A.boneco = ''; desenhaAvatar(); } }, 'Aa'),
+        ...Bonecos.LISTA.map(id => h('button', { type: 'button', class: 'bn', 'aria-pressed': String(A.boneco === id), title: Bonecos.nomeDe(id), 'aria-label': Bonecos.nomeDe(id), style: `--bg:${A.cor}`, onclick: () => { A.boneco = id; desenhaAvatar(); } }, Bonecos.elemento(id))));
       f.cores.replaceChildren(...CORES.map(c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'Cor ' + c, 'aria-pressed': String(A.cor === c), onclick: () => { A.cor = c; desenhaAvatar(); } })));
     }
     function desenhaForm() {
       const u = A.lista.find(a => a.id === A.sel);
-      A.emoji = u ? u.avatar.emoji : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
+      A.boneco = u ? (u.avatar.boneco || '') : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
       f.apelido = h('input', { type: 'text', maxlength: '24', value: u ? u.apelido : '', placeholder: 'Ex.: Thigas', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
@@ -530,7 +523,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     }
     async function salvar() {
       f.msg.textContent = '';
-      const dados = { nome: f.nome.value, apelido: f.apelido.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { emoji: A.emoji, cor: A.cor } };
+      const dados = { nome: f.nome.value, apelido: f.apelido.value, usuario: f.usuario.value, ativo: f.ativo.checked, avatar: { boneco: A.boneco, cor: A.cor } };
       try {
         const r = A.sel ? await api('PUT', '/admin/atendentes/' + A.sel, dados) : await api('POST', '/admin/atendentes', dados);
         toast(A.sel ? 'Atendente atualizado.' : 'Atendente cadastrado.');

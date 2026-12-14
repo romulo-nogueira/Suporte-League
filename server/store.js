@@ -3,8 +3,12 @@
  *   MONGODB_URI definida → MongoDB · caso contrário → arquivo JSON local (DATA_DIR/db.json). */
 const crypto = require('crypto');
 const Scoring = require('../public/js/scoring.js');
+const Bonecos = require('../public/js/bonecos.js');
 
-const AVATAR_ANIMAL = { '🦊': '🦸', '🐼': '🥷', '🦁': '👑', '🐙': '🤖', '🦄': '🤩', '🐬': '💎', '🐯': '⚔️', '🐻': '💪', '🦉': '🧙', '🐺': '🧛', '🦋': '☄️', '🐢': '🛡️', '🐳': '🏆', '🦅': '🚀', '🐰': '😎', '🦈': '🥊', '🐝': '⚡', '🦖': '👾', '🦜': '🎸', '🐧': '🎧', '🐸': '🎮' };
+/** Avatares antigos (emoji) → boneco equivalente; os que não estão aqui recebem um boneco pela posição do emoji. */
+const EMOJI_PARA_BONECO = { '🦸': 'heroi', '🦊': 'heroi', '🥷': 'ninja', '🐼': 'ninja', '👑': 'rei', '🦁': 'rei', '🤖': 'robo', '🐙': 'robo', '🧙': 'mago', '🦉': 'mago', '👽': 'alien', '👾': 'alien', '⚔️': 'cavaleiro', '🛡️': 'cavaleiro', '🐢': 'cavaleiro',
+  '🏹': 'elfo', '🧝': 'elfo', '🎧': 'dj', '🐬': 'dj', '🎮': 'gamer', '🎸': 'rockstar', '🦄': 'rockstar', '🤩': 'rockstar', '🥊': 'lutador', '🐯': 'lutador', '🚀': 'astronauta', '☄️': 'astronauta', '🏎️': 'piloto', '🦅': 'piloto', '🧛': 'viking', '🐺': 'viking' };
+const bonecoDoEmoji = e => EMOJI_PARA_BONECO[e] || Bonecos.LISTA[Array.from(e).reduce((s, c) => s + c.codePointAt(0), 0) % Bonecos.LISTA.length];
 const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,11 +59,13 @@ class Store {
     await Store.migrarAvatares(driver);
     return s;
   }
-  /** Os avatares de animais saíram do seletor: quem ainda usa um ganha o avatar equivalente do novo conjunto (só emoji; a cor é mantida). */
+  /** Os avatares em emoji saíram: quem ainda usa um ganha o boneco equivalente (a cor é mantida). Quem usa iniciais fica como está. */
   static async migrarAvatares(driver) {
     for (const u of await driver.listUsers()) {
-      const novo = u.avatar && AVATAR_ANIMAL[u.avatar.emoji];
-      if (novo) await driver.saveUser({ ...u, avatar: { ...u.avatar, emoji: novo } });
+      const a = u.avatar;
+      if (!a || !a.emoji) continue;
+      const { emoji, ...resto } = a;
+      await driver.saveUser({ ...u, avatar: { ...resto, boneco: Bonecos.ehBoneco(a.boneco) ? a.boneco : bonecoDoEmoji(emoji) } });
     }
   }
   /** Bancos criados com o modelo antigo (Produtividade): cria uma versão de metas a partir de hoje com a Qualidade de registro e os
@@ -129,8 +135,7 @@ class Store {
   }
   _avatar(a) {
     const cor = /^#[0-9a-fA-F]{6}$/.test(a && a.cor) ? a.cor : '#2F6FDE';
-    const emoji = a && typeof a.emoji === 'string' ? Array.from(a.emoji).slice(0, 2).join('') : '';
-    return { emoji, cor };
+    return { boneco: a && Bonecos.ehBoneco(a.boneco) ? a.boneco : '', cor };
   }
   async _gravarUser(u) {
     try { await this.d.saveUser(u); return null; }
@@ -176,7 +181,7 @@ class Store {
       let usuario = String(loginBruto || '').toLowerCase();
       if (!usuario) { usuario = base(nome); for (let n = 2; usados.has(usuario); n++) usuario = base(nome).slice(0, 26) + n; }
       if (usados.has(usuario)) { erros.push({ linha: i + 1, texto: linha, erro: 'Este usuário já existe.' }); continue; }
-      const r = await this.criarUsuario({ nome, usuario, senha: senhaPadrao, avatar: { emoji: '', cor: ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'][i % 8] } });
+      const r = await this.criarUsuario({ nome, usuario, senha: senhaPadrao, avatar: { boneco: '', cor: ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'][i % 8] } });
       if (r.erro) { erros.push({ linha: i + 1, texto: linha, erro: r.erro }); continue; }
       const u = await this.userById(r.user.id);
       await this._gravarUser({ ...u, trocarSenha: true });

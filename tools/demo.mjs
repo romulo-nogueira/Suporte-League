@@ -13,10 +13,10 @@ async function call(m, p, b) {
   const j = await r.json(); if (!r.ok) throw new Error(p + ': ' + j.erro); return j;
 }
 await call('POST', '/login', { usuario: adm, senha });
-const time = [['Ana Souza', 'ana', 'Aninha', '🦸', '#1FA463'], ['Bruno Lima', 'bruno', 'Brunão', '🥷', '#2F6FDE'], ['Carla Dias', 'carla', 'CarlaFlash', '👑', '#E08A00'], ['Diego Alves', 'diego', 'DiegoPro', '🤖', '#8A63D2'], ['Elisa Ramos', 'elisa', 'Eli', '🤩', '#C2417B'], ['Felipe Costa', 'felipe', 'Felps', '💎', '#18A0B0'],
-  ['Gabriela Nunes', 'gabriela', 'Gabi', '⚔️', '#D9534F'], ['Heitor Martins', 'heitor', 'Heitor10', '💪', '#6B8E23'], ['Isabela Rocha', 'isabela', 'Isa', '🧙', '#7B68EE'], ['João Pedro Lopes', 'joaopedro', 'JP', '🧛', '#2E8B8B'], ['Karina Teixeira', 'karina', 'Kah', '☄️', '#E75480'], ['Lucas Moreira', 'lucas', 'Lukinha', '🛡️', '#3C8D2F'],
-  ['Marina Araújo', 'marina', 'Mari', '🏆', '#B8860B'], ['Nicolas Freitas', 'nicolas', 'Nick', '🚀', '#4169E1'], ['Olívia Barros', 'olivia', 'Oli', '😎', '#C71585'], ['Paulo Cardoso', 'paulo', 'PauloX', '🥊', '#1E90FF'], ['Queila Mendes', 'queila', 'Queen', '⚡', '#DAA520'], ['Rafael Pires', 'rafael', 'Rafa', '👾', '#2F4F4F'],
-  ['Sofia Batista', 'sofia', 'Sofi', '🎸', '#FF7F50'], ['Thiago Ribeiro', 'thiago', 'Thigas', '🎧', '#5F9EA0']];
+const time = [['Ana Souza', 'ana', 'Aninha', 'heroi', '#1FA463'], ['Bruno Lima', 'bruno', 'Brunão', 'ninja', '#2F6FDE'], ['Carla Dias', 'carla', 'CarlaFlash', 'rei', '#E08A00'], ['Diego Alves', 'diego', 'DiegoPro', 'robo', '#8A63D2'], ['Elisa Ramos', 'elisa', 'Eli', 'rockstar', '#C2417B'], ['Felipe Costa', 'felipe', 'Felps', 'dj', '#18A0B0'],
+  ['Gabriela Nunes', 'gabriela', 'Gabi', 'lutador', '#D9534F'], ['Heitor Martins', 'heitor', 'Heitor10', 'viking', '#6B8E23'], ['Isabela Rocha', 'isabela', 'Isa', 'mago', '#7B68EE'], ['João Pedro Lopes', 'joaopedro', 'JP', 'alien', '#2E8B8B'], ['Karina Teixeira', 'karina', 'Kah', 'elfo', '#E75480'], ['Lucas Moreira', 'lucas', 'Lukinha', 'gamer', '#3C8D2F'],
+  ['Marina Araújo', 'marina', 'Mari', 'astronauta', '#B8860B'], ['Nicolas Freitas', 'nicolas', 'Nick', 'piloto', '#4169E1'], ['Olívia Barros', 'olivia', 'Oli', 'cavaleiro', '#C71585'], ['Paulo Cardoso', 'paulo', 'PauloX', 'pirata', '#1E90FF'], ['Queila Mendes', 'queila', 'Queen', 'alien', '#DAA520'], ['Rafael Pires', 'rafael', 'Rafa', 'mago', '#2F4F4F'],
+  ['Sofia Batista', 'sofia', 'Sofi', 'heroi', '#FF7F50'], ['Thiago Ribeiro', 'thiago', 'Thigas', 'robo', '#5F9EA0']];
 if (remover) {
   const { atendentes } = await call('GET', '/admin/atendentes');
   const nomes = time.map(t => t[1]);
@@ -26,7 +26,7 @@ if (remover) {
   process.exit(0);
 }
 const ids = [];
-for (const [nome, usuario, apelido, emoji, cor] of time) ids.push((await call('POST', '/admin/atendentes', { nome, apelido, usuario, senha: senhaDemo, avatar: { emoji, cor } })).user.id);
+for (const [nome, usuario, apelido, boneco, cor] of time) ids.push((await call('POST', '/admin/atendentes', { nome, apelido, usuario, senha: senhaDemo, avatar: { boneco, cor } })).user.id);
 const hoje = new Date(), dias = [];
 for (let d = new Date(hoje); dias.length < 16; d.setDate(d.getDate() - 1)) if (d.getDay() % 6) dias.unshift(d.toISOString().slice(0, 10));
 dias.forEach((data, di) => ids.forEach((id, i) => {

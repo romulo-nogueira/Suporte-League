@@ -28,7 +28,7 @@ async function cenarios(nome, driver) {
   assert.ok(adm.user && await s.existeAdmin(), t('cria admin'));
   assert.ok(await s.definirNomeAdmin('Romulo Nogueira') && !(await s.definirNomeAdmin('Romulo Nogueira')), t('nome do admin muda só quando difere'));
   assert.strictEqual((await s.userById(adm.user.id)).nome, 'Romulo Nogueira', t('nome do admin gravado'));
-  const ana = (await s.criarUsuario({ apelido: 'Ap-ana', nome: 'Ana Souza', usuario: 'ana', senha: 'abc12345', avatar: { emoji: '🦊', cor: '#1FA463' } })).user;
+  const ana = (await s.criarUsuario({ apelido: 'Ap-ana', nome: 'Ana Souza', usuario: 'ana', senha: 'abc12345', avatar: { boneco: 'ninja', cor: '#1FA463' } })).user;
   assert.ok(ana && ana.id, t('cria atendente'));
   assert.ok((await s.criarUsuario({ apelido: 'Ap-ana', nome: 'Outra Ana', usuario: 'ANA', senha: 'abc12345' })).erro, t('usuário duplicado (sem diferenciar maiúsculas)'));
   assert.ok((await s.criarUsuario({ apelido: 'Ap-x1', nome: 'X', usuario: 'x1', senha: '123' })).erro, t('senha curta'));
@@ -121,8 +121,10 @@ assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('
 
   // perfil próprio: avatar e senha
   const pf = (await s.criarUsuario({ apelido: 'Ap-perfil', nome: 'Perfil Teste', usuario: 'perfil', senha: 'abc12345' })).user;
-  const pf1 = await s.atualizarPerfil(pf.id, { avatar: { emoji: '🦊', cor: '#1FA463' } });
-  assert.ok(pf1.user && pf1.user.avatar.emoji === '🦊' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
+  const pf1 = await s.atualizarPerfil(pf.id, { avatar: { boneco: 'robo', cor: '#1FA463' } });
+  assert.ok(pf1.user && pf1.user.avatar.boneco === 'robo' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
+  assert.strictEqual((await s.atualizarPerfil(pf.id, { avatar: { boneco: 'inexistente', cor: '#1FA463' } })).user.avatar.boneco, '', t('boneco inválido é ignorado'));
+  assert.ok(!('emoji' in pf1.user.avatar), t('avatar não guarda mais emoji'));
   assert.ok(confereSenha('abc12345', await s.userByLogin('perfil')), t('avatar não muda a senha'));
   assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'errada', novaSenha: 'novaaa123' })).erro, t('senha atual errada é recusada'));
   assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc12345', novaSenha: '123' })).erro, t('nova senha curta é recusada'));

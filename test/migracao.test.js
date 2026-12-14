@@ -35,12 +35,14 @@ const Scoring = require('../public/js/scoring.js');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avat-'));
   const u = (id, emoji) => ({ id, nome: id, usuario: id, papel: 'atendente', ativo: true, avatar: { emoji, cor: '#2F6FDE' }, salt: 'a', hash: 'b' });
-  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ users: [u('ana', '🦊'), u('bia', '🚀'), u('caio', '')], configs: [{ from: '2000-01-01', config: Scoring.CONFIG_PADRAO }], entries: [], bonus: [] }));
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ users: [u('ana', '🦊'), u('bia', '🚀'), u('caio', ''), u('dani', '🍕')], configs: [{ from: '2000-01-01', config: Scoring.CONFIG_PADRAO }], entries: [], bonus: [] }));
   const s = await Store.comDriver(new JsonDriver(dir));
-  assert.strictEqual((await s.userById('ana')).avatar.emoji, '🦸', 'animal vira herói');
+  assert.strictEqual((await s.userById('ana')).avatar.boneco, 'heroi', 'animal vira boneco');
+  assert.ok(!('emoji' in (await s.userById('ana')).avatar), 'o emoji sai do cadastro');
   assert.strictEqual((await s.userById('ana')).avatar.cor, '#2F6FDE', 'mantém a cor');
-  assert.strictEqual((await s.userById('bia')).avatar.emoji, '🚀', 'não mexe em quem não usa animal');
-  assert.strictEqual((await s.userById('caio')).avatar.emoji, '', 'nem em quem usa iniciais');
+  assert.strictEqual((await s.userById('bia')).avatar.boneco, 'astronauta', 'emoji da lista anterior também vira boneco');
+  assert.ok(require('../public/js/bonecos.js').ehBoneco((await s.userById('dani')).avatar.boneco), 'emoji desconhecido recebe um boneco válido');
+  assert.ok(!(await s.userById('caio')).avatar.boneco, 'quem usa iniciais continua com iniciais');
   fs.rmSync(dir, { recursive: true });
   console.log('avatares: ok');
 })().catch(e => { console.error(e); process.exit(1); });
