@@ -22,7 +22,7 @@
   }
   function avatar(p, size) {
     const a = p.avatar || {}, ini = p.nome.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-    return h('span', { class: 'av' + (a.emoji ? ' emoji' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.emoji || ini);
+    return h('span', { class: 'av' + (a.boneco ? ' boneco' : ''), style: `--s:${size}px;background:${a.cor || '#2F6FDE'}`, 'aria-hidden': 'true' }, a.boneco && Bonecos.ehBoneco(a.boneco) ? Bonecos.elemento(a.boneco) : ini);
   }
 
   /* ---------- confete (canvas próprio, sem biblioteca) ---------- */

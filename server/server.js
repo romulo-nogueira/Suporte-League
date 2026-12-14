@@ -341,7 +341,7 @@ async function garantirAdmin() {
   if (await store.existeAdmin()) return;
   const senha = process.env.ADMIN_PASSWORD || crypto.randomBytes(5).toString('hex');
   const login = process.env.ADMIN_USER || 'admin';
-  const r = await store.criarUsuario({ nome: (process.env.ADMIN_NOME || 'Administrador').trim(), usuario: login, senha, avatar: { emoji: '🛡️', cor: '#13315C' } }, 'admin');
+  const r = await store.criarUsuario({ nome: (process.env.ADMIN_NOME || 'Administrador').trim(), usuario: login, senha, avatar: { boneco: 'cavaleiro', cor: '#13315C' } }, 'admin');
   if (r.erro) throw new Error('Não foi possível criar o administrador: ' + r.erro);
   console.log(`\n  Administrador criado. Usuário: ${login}   Senha: ${process.env.ADMIN_PASSWORD ? '(a de ADMIN_PASSWORD)' : senha}\n${process.env.ADMIN_PASSWORD ? '' : '  (guarde a senha; ela não será mostrada de novo)\n'}`);
 }
