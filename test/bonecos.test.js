@@ -1,7 +1,8 @@
 'use strict';
 const assert = require('assert');
 const B = require('../public/js/bonecos.js');
-assert.ok(B.LISTA.length >= 16, 'pelo menos 16 bonecos');
+assert.ok(B.LISTA.length >= 26, 'pelo menos 26 bonecos');
+for (const id of ['princesa', 'rainha', 'fada', 'sereia', 'bruxa', 'guerreira', 'superheroina', 'cientista', 'popstar', 'gamergirl']) assert.ok(B.ehBoneco(id), 'boneco feminino: ' + id);
 for (const id of B.LISTA) {
   assert.ok(B.nomeDe(id), 'tem nome: ' + id);
   const x = B.svg(id);
