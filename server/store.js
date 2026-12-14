@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const Scoring = require('../public/js/scoring.js');
 
+const AVATAR_ANIMAL = { '🦊': '🦸', '🐼': '🥷', '🦁': '👑', '🐙': '🤖', '🦄': '🤩', '🐬': '💎', '🐯': '⚔️', '🐻': '💪', '🦉': '🧙', '🐺': '🧛', '🦋': '☄️', '🐢': '🛡️', '🐳': '🏆', '🦅': '🚀', '🐰': '😎', '🦈': '🥊', '🐝': '⚡', '🦖': '👾', '🦜': '🎸', '🐧': '🎧', '🐸': '🎮' };
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -50,7 +51,15 @@ class Store {
     const versoes = await driver.listConfigs();
     if (!versoes.length) await driver.saveConfig({ from: '2000-01-01', config: Scoring.CONFIG_PADRAO });
     else await Store.migrarQualidade(driver, versoes);
+    await Store.migrarAvatares(driver);
     return s;
+  }
+  /** Os avatares de animais saíram do seletor: quem ainda usa um ganha o avatar equivalente do novo conjunto (só emoji; a cor é mantida). */
+  static async migrarAvatares(driver) {
+    for (const u of await driver.listUsers()) {
+      const novo = u.avatar && AVATAR_ANIMAL[u.avatar.emoji];
+      if (novo) await driver.saveUser({ ...u, avatar: { ...u.avatar, emoji: novo } });
+    }
   }
   /** Bancos criados com o modelo antigo (Produtividade): cria uma versão de metas a partir de hoje com a Qualidade de registro e os
    *  novos pesos, mantendo meta/degrau/pontos de CSAT, FCR e TMA. Dias anteriores continuam com as regras e os pontos que já tinham. */

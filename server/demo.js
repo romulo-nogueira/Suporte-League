@@ -5,13 +5,13 @@
 const crypto = require('crypto');
 
 const TIME = [
-  ['Ana Souza', 'ana', '🦊', '#1FA463'], ['Bruno Lima', 'bruno', '🐼', '#2F6FDE'], ['Carla Dias', 'carla', '🦁', '#E08A00'],
-  ['Diego Alves', 'diego', '🐙', '#8A63D2'], ['Elisa Ramos', 'elisa', '🦄', '#C2417B'], ['Felipe Costa', 'felipe', '🐬', '#18A0B0'],
-  ['Gabriela Nunes', 'gabriela', '🐯', '#D9534F'], ['Heitor Martins', 'heitor', '🐻', '#6B8E23'], ['Isabela Rocha', 'isabela', '🦉', '#7B68EE'],
-  ['João Pedro Lopes', 'joaopedro', '🐺', '#2E8B8B'], ['Karina Teixeira', 'karina', '🦋', '#E75480'], ['Lucas Moreira', 'lucas', '🐢', '#3C8D2F'],
-  ['Marina Araújo', 'marina', '🐳', '#B8860B'], ['Nicolas Freitas', 'nicolas', '🦅', '#4169E1'], ['Olívia Barros', 'olivia', '🐰', '#C71585'],
-  ['Paulo Cardoso', 'paulo', '🦈', '#1E90FF'], ['Queila Mendes', 'queila', '🐝', '#DAA520'], ['Rafael Pires', 'rafael', '🦖', '#2F4F4F'],
-  ['Sofia Batista', 'sofia', '🦜', '#FF7F50'], ['Thiago Ribeiro', 'thiago', '🐧', '#5F9EA0'],
+  ['Ana Souza', 'ana', '🦸', '#1FA463'], ['Bruno Lima', 'bruno', '🥷', '#2F6FDE'], ['Carla Dias', 'carla', '👑', '#E08A00'],
+  ['Diego Alves', 'diego', '🤖', '#8A63D2'], ['Elisa Ramos', 'elisa', '🤩', '#C2417B'], ['Felipe Costa', 'felipe', '💎', '#18A0B0'],
+  ['Gabriela Nunes', 'gabriela', '⚔️', '#D9534F'], ['Heitor Martins', 'heitor', '💪', '#6B8E23'], ['Isabela Rocha', 'isabela', '🧙', '#7B68EE'],
+  ['João Pedro Lopes', 'joaopedro', '🧛', '#2E8B8B'], ['Karina Teixeira', 'karina', '☄️', '#E75480'], ['Lucas Moreira', 'lucas', '🛡️', '#3C8D2F'],
+  ['Marina Araújo', 'marina', '🏆', '#B8860B'], ['Nicolas Freitas', 'nicolas', '🚀', '#4169E1'], ['Olívia Barros', 'olivia', '😎', '#C71585'],
+  ['Paulo Cardoso', 'paulo', '🥊', '#1E90FF'], ['Queila Mendes', 'queila', '⚡', '#DAA520'], ['Rafael Pires', 'rafael', '👾', '#2F4F4F'],
+  ['Sofia Batista', 'sofia', '🎸', '#FF7F50'], ['Thiago Ribeiro', 'thiago', '🎧', '#5F9EA0'],
 ];
 const RECADOS = [
   'Bora bater a meta da semana, time! 💪', 'Parabéns a todos pelo CSAT de ontem! 🎉', 'Quem topa a missão extra de FCR?',

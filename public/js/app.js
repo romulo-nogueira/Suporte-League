@@ -436,7 +436,11 @@ Salvar mesmo assim?`)) return;
   }
 
   /* ----- aba 3: atendentes ----- */
-  const EMOJIS = ['🦊', '🐼', '🦁', '🐯', '🐸', '🐙', '🦉', '🐬', '🦄', '🐧', '🐢', '🦋', '🚀', '⭐', '🔥', '🎯'];
+  // avatares com energia de liga: heróis, games, troféus e poder (só emojis de um caractere, para não quebrar no limite de 2 do servidor)
+  const EMOJIS = ['🦸', '🦹', '🧙', '🥷', '🧛', '🧝', '🤖', '👽', '👾',
+    '🎮', '⚔️', '🛡️', '🏹', '👑', '🏆', '🥇', '💎',
+    '⚡', '🔥', '🚀', '💥', '🌟', '☄️',
+    '😎', '🤩', '🦾', '🧠', '💪', '🎧', '🥊', '⚽', '🏎️'];
   const CORES = ['#2F6FDE', '#1FA463', '#C2417B', '#8A63D2', '#E08A00', '#18A0B0', '#D2504F', '#5C687A'];
 
   async function abaAtendentes(root) {
