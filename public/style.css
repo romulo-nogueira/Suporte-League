@@ -4,7 +4,7 @@
   --good-bg: #E5F4EC; --warn-bg: #FFF1D6; --bad-bg: #FBE6E6; --info-bg: #E6EFFD; --navy: #0B2545;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
-/* escuro: só quando a pessoa aciona o botão (data-theme="dark"); o padrão é sempre o claro */
+/* escuro: quando a pessoa escolhe pelo botão (data-theme="dark", guardado no navegador); a primeira visita é sempre clara */
 :root[data-theme="dark"] { --bg: #0D1520; --card: #151F2D; --ink: #E5EBF2; --muted: #94A2B5; --line: #263548; --soft: #1A2636;
   --accent: #5B9CFF; --good: #4CC38A; --warn: #E8A33D; --bad: #F07B7B; --good-bg: #123226; --warn-bg: #3A2C10; --bad-bg: #3B1B1E; --info-bg: #14284A; --navy: #0A1828; }
 * { box-sizing: border-box; }
