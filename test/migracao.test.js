@@ -90,6 +90,13 @@ const Scoring = require('../public/js/scoring.js');
   const jp = await s.userByLogin('jpedro');
   assert.ok((await s.atualizarPerfil(jp.id, { apelido: 'aninha' })).erro, 'apelido pedido por outra pessoa não pode repetir');
   assert.ok((await s.moderarApelido(ana.id, 'aprovar')).user.exibicao === 'Aninha', 'aprovado: passa a aparecer');
+  // trava: apelido aprovado só muda depois do fim do mês
+  const trav = await s.atualizarPerfil(ana.id, { apelido: 'Aninha Pro' });
+  assert.ok(trav.erro && /a partir de/.test(trav.erro), 'trocar no mesmo mês é bloqueado');
+  assert.ok((await s.userById(ana.id)).apelidoMes, 'guarda o mês em que o apelido passou a valer');
+  assert.ok(s.publico(await s.userById(ana.id)).apelidoLiberaEm, 'informa quando libera');
+  await s._gravarUser({ ...(await s.userById(ana.id)), apelidoMes: '2000-01' });   // como se tivesse sido definido há muito tempo
+  assert.ok(!s.publico(await s.userById(ana.id)).apelidoLiberaEm, 'mês passado: liberado');
   await s.atualizarPerfil(ana.id, { apelido: 'Aninha Pro' });
   assert.strictEqual((await s.moderarApelido(ana.id, 'recusar')).user.exibicao, 'Aninha', 'recusado: continua o apelido anterior');
   assert.ok((await s.moderarApelido(ana.id, 'aprovar')).erro, 'sem pedido não há o que aprovar');

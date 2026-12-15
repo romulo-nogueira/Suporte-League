@@ -138,7 +138,7 @@
         catch (e) { msg.textContent = e.message; }
       };
       return h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, '🎮 Escolha seu apelido'),
-        h('p', { class: 'muted', style: 'margin:4px 0 8px' }, 'É o nome que o time vai ver no ranking. A supervisão aprova antes de valer.'),
+        h('p', { class: 'muted', style: 'margin:4px 0 8px' }, 'É o nome que o time vai ver no ranking. A supervisão aprova antes de valer. Depois de aprovado, só dá para trocar no mês seguinte.'),
         h('div', { class: 'row' }, campo, h('button', { class: 'btn primary', type: 'button', onclick: enviar }, 'Enviar')), msg);
     }
 
