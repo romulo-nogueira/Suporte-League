@@ -83,7 +83,7 @@ class Store {
   /* ----- usuários ----- */
   /** Nome exibido no painel, no ranking e no mural: o apelido (se houver) ou, para cadastros antigos, o nome. */
   exibicao(u) { return u.apelido || (u.semApelido ? SEM_APELIDO : u.nome); }
-  publico(u) { return { id: u.id, nome: u.nome, apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
+  publico(u) { return { id: u.id, nome: u.nome, tema: u.tema === 'dark' || u.tema === 'light' ? u.tema : '', apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -241,6 +241,10 @@ class Store {
     if (!u) return { erro: 'Usuário não encontrado.' };
     const novo = { ...u };
     if (d.avatar) novo.avatar = this._avatar(d.avatar);
+    if (d.tema !== undefined) {   // claro/escuro: acompanha a conta em qualquer aparelho
+      if (d.tema !== 'light' && d.tema !== 'dark') return { erro: 'Tema inválido.' };
+      novo.tema = d.tema;
+    }
     if (d.apelido !== undefined && u.papel === 'atendente') {   // a pessoa escolhe; só vale depois que o admin aprova
       if (!String(d.apelido).trim()) delete novo.apelidoPedido;
       else {

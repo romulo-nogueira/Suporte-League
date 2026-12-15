@@ -125,6 +125,12 @@ assert.ok((await s.excluirConfig('1999-01-01')).includes('não encontrada'), t('
   assert.ok(pf1.user && pf1.user.avatar.boneco === 'robo' && pf1.user.avatar.cor === '#1FA463' && pf1.user.nome === 'Perfil Teste', t('troca o avatar sem mexer no nome'));
   assert.strictEqual((await s.atualizarPerfil(pf.id, { avatar: { boneco: 'inexistente', cor: '#1FA463' } })).user.avatar.boneco, '', t('boneco inválido é ignorado'));
   assert.ok(!('emoji' in pf1.user.avatar), t('avatar não guarda mais emoji'));
+  assert.strictEqual(pf1.user.tema, '', t('sem escolha de tema, a conta não guarda tema'));
+  assert.strictEqual((await s.atualizarPerfil(pf.id, { tema: 'dark' })).user.tema, 'dark', t('guarda o tema escuro na conta'));
+  assert.strictEqual((await s.userById(pf.id)).tema, 'dark', t('o tema fica gravado'));
+  assert.ok((await s.atualizarPerfil(pf.id, { tema: 'roxo' })).erro, t('tema inválido é recusado'));
+  assert.strictEqual((await s.userById(pf.id)).tema, 'dark', t('tema inválido não muda o que estava gravado'));
+  assert.strictEqual((await s.atualizarPerfil(pf.id, { tema: 'light' })).user.tema, 'light', t('volta para o claro na conta'));
   assert.ok(confereSenha('abc12345', await s.userByLogin('perfil')), t('avatar não muda a senha'));
   assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'errada', novaSenha: 'novaaa123' })).erro, t('senha atual errada é recusada'));
   assert.ok((await s.atualizarPerfil(pf.id, { senhaAtual: 'abc12345', novaSenha: '123' })).erro, t('nova senha curta é recusada'));
