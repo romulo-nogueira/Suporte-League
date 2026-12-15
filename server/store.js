@@ -12,6 +12,8 @@ const bonecoDoEmoji = e => EMOJI_PARA_BONECO[e] || Bonecos.LISTA[Array.from(e).r
 const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Primeiro dia do mês seguinte a 'YYYY-MM' (quando o apelido volta a poder ser trocado). */
+const liberaApelido = mes => { const [a, m] = mes.split('-').map(Number); return m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`; };
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 function hashSenha(senha, salt = crypto.randomBytes(16).toString('hex')) {
@@ -83,7 +85,7 @@ class Store {
   /* ----- usuários ----- */
   /** Nome exibido no painel, no ranking e no mural: o apelido (se houver) ou, para cadastros antigos, o nome. */
   exibicao(u) { return u.apelido || (u.semApelido ? SEM_APELIDO : u.nome); }
-  publico(u) { return { id: u.id, nome: u.nome, tema: u.tema === 'dark' || u.tema === 'light' ? u.tema : '', apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
+  publico(u) { return { id: u.id, nome: u.nome, tema: u.tema === 'dark' || u.tema === 'light' ? u.tema : '', apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', apelidoLiberaEm: u.apelido && u.apelidoMes && u.apelidoMes >= hoje().slice(0, 7) ? liberaApelido(u.apelidoMes) : '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -148,7 +150,7 @@ class Store {
     if (temp) d = { ...d, senha: temp };
     const v = await this._validarUser(d, null, papel);
     if (typeof v === 'string') return { erro: v };
-    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), ...(temp ? { trocarSenha: true } : {}), ...(papel === 'atendente' && !v.apelido ? { semApelido: true } : {}), criadoEm: new Date().toISOString() };
+    const u = { id: crypto.randomUUID(), ...v, papel, ativo: true, avatar: this._avatar(d.avatar), ...hashSenha(d.senha), ...(temp ? { trocarSenha: true } : {}), ...(papel === 'atendente' && !v.apelido ? { semApelido: true } : {}), ...(papel === 'atendente' && v.apelido ? { apelidoMes: hoje().slice(0, 7) } : {}), criadoEm: new Date().toISOString() };
     const e = await this._gravarUser(u);
     return e ? { erro: e } : { user: this.publico(u), ...(temp ? { senhaTemporaria: temp } : {}) };
   }
@@ -195,7 +197,7 @@ class Store {
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
     if (!u.apelidoPedido) return { erro: 'Esta pessoa não tem apelido aguardando aprovação.' };
     const novo = { ...u }; delete novo.apelidoPedido;
-    if (acao === 'aprovar') { novo.apelido = u.apelidoPedido; delete novo.semApelido; }
+    if (acao === 'aprovar') { novo.apelido = u.apelidoPedido; novo.apelidoMes = hoje().slice(0, 7); delete novo.semApelido; }
     else if (acao !== 'recusar') return { erro: 'Ação inválida.' };
     await this._gravarUser(novo);
     return { user: this.publico(novo) };
@@ -228,7 +230,7 @@ class Store {
     const v = await this._validarUser(d, u);
     if (typeof v === 'string') return { erro: v };
     const novo = { ...u, ...v, ativo: d.ativo !== false, avatar: this._avatar(d.avatar), ...(d.senha ? { ...this._novaSenha(u, d.senha), trocarSenha: true } : {}) };
-    if (v.apelido) { delete novo.semApelido; if ((u.apelidoPedido || '').toLowerCase() === v.apelido.toLowerCase()) delete novo.apelidoPedido; }
+    if (v.apelido) { if (v.apelido !== u.apelido) novo.apelidoMes = hoje().slice(0, 7); delete novo.semApelido; if ((u.apelidoPedido || '').toLowerCase() === v.apelido.toLowerCase()) delete novo.apelidoPedido; }
     else if (u.apelido || u.semApelido) { novo.apelido = ''; novo.semApelido = true; }   // moderação: tirar o apelido não devolve o nome real ao painel
     const e = await this._gravarUser(novo);
     return e ? { erro: e } : { user: this.publico(novo) };
@@ -250,6 +252,10 @@ class Store {
       else {
         const v = this._apelidoValido(d.apelido);
         if (v.erro) return { erro: v.erro };
+        if (u.apelido && !u.apelidoPedido && u.apelidoMes && u.apelidoMes >= hoje().slice(0, 7)) {   // trava: um apelido só muda depois do fim do mês em que passou a valer
+          const l = liberaApelido(u.apelidoMes);
+          return { erro: `Seu apelido só pode ser trocado a partir de ${l.split('-').reverse().join('/')}, depois do fim do mês.` };
+        }
         if (v.apelido.toLowerCase() === (u.apelido || '').toLowerCase()) delete novo.apelidoPedido;
         else if (await this._apelidoEmUso(v.apelido, u.id)) return { erro: 'Este apelido já está em uso (ou aguardando aprovação). Escolha outro.' };
         else novo.apelidoPedido = v.apelido;

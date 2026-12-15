@@ -164,7 +164,8 @@
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
     const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
-    const apel = h('input', { type: 'text', maxlength: '24', value: user.apelidoPedido || '', placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
+    const trava = user.apelidoLiberaEm && !user.apelidoPedido ? user.apelidoLiberaEm.split('-').reverse().join('/') : '';   // apelido só troca depois do fim do mês
+    const apel = h('input', { type: 'text', maxlength: '24', value: user.apelidoPedido || '', disabled: !!trava, placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
@@ -176,7 +177,7 @@
     async function salvar() {
       msg.textContent = '';
       const dados = { avatar: { boneco: P.boneco, cor: P.cor } };
-      if (user.papel === 'atendente' && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
+      if (user.papel === 'atendente' && !trava && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
       if (atual.value || nova.value || repete.value) {
         if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
         if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
@@ -195,7 +196,7 @@
         h('div', { class: 'm-body' },
           user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
             h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
-            h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'É o que aparece para o time no ranking. A supervisão aprova antes de valer.')) : '',
+            h('p', { class: 'muted', style: 'margin:4px 0 0' }, trava ? `🔒 Seu apelido só pode ser trocado a partir de ${trava}, depois do fim do mês.` : 'É o que aparece para o time no ranking. A supervisão aprova antes de valer. Depois de aprovado, só dá para trocar no mês seguinte.')) : '',
           h('div', { class: 'sec', style: user.papel === 'atendente' ? '' : 'margin-top:0' }, 'Avatar'),
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
