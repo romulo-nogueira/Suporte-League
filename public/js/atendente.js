@@ -162,7 +162,7 @@
         h('div', { class: 'row muted', style: 'justify-content:space-between;font-size:12px' }, d.niveis.map(n => h('span', {}, `${n.nome} ${n.min}`))));
 
       if (!ultimo) {
-        alvo.replaceChildren(topo, apelidoCard(), h('div', { class: 'card', style: 'margin-top:14px' }, h('b', {}, 'Ainda sem resultados em ' + mes.split('-').reverse().join('/') + '.'), h('p', { class: 'muted' }, 'Quando o primeiro dia for lançado, seus pontos e indicadores aparecem aqui.')), nivelCard, conquistasGrid(d.conquistas));
+        alvo.replaceChildren(topo, apelidoCard(), h('div', { class: 'card', style: 'margin-top:14px' }, h('b', {}, 'Ainda sem resultados em ' + mes.split('-').reverse().join('/') + '.'), h('p', { class: 'muted' }, 'Quando o primeiro dia for lançado, seus pontos e indicadores aparecem aqui.')), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)), nivelCard, conquistasGrid(d.conquistas));   // o mural não depende de já ter resultados no mês
         return;
       }
 
