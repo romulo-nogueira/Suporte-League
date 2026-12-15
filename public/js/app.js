@@ -54,7 +54,7 @@
     $app.replaceChildren(h('div', { class: 'login' }, h('form', {
       onsubmit: async ev => {
         ev.preventDefault(); msg.textContent = ''; btn.disabled = true;
-        try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); telaInicial(r.user); }
+        try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); if (window.Tema) window.Tema.usuario(r.user); telaInicial(r.user); }
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
