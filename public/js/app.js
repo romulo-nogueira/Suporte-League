@@ -223,7 +223,7 @@
       const feitos = L.atendentes.filter(a => L.lanc.has(a.id)).length;
       el.resumo.textContent = `${feitos} de ${L.atendentes.length} lançados`;
       el.lista.replaceChildren(...L.atendentes.map(a => h('button', { type: 'button', 'aria-current': String(a.id === L.sel), onclick: () => { L.sel = a.id; desenhaLista(); desenhaForm(); } },
-        avatar(a, 30), h('span', { class: 'nm' }, a.exibicao), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
+        avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.exibicao !== a.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
       if (!L.atendentes.length) el.lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo. Cadastre na aba “Atendentes”.'));
     }
 
