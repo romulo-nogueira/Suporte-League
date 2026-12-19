@@ -275,7 +275,7 @@
 
     root.replaceChildren(
       h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Importar a base do IXC')),
-      h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Escolha o CSV exportado do IXC. O sistema conta, por colaborador e por dia, os registros feitos e o FCR (porcentagem dos registros que não viraram OS). O arquivo é lido no seu navegador; só os totais são enviados. Nada é apagado.'),
+      h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Escolha o CSV exportado do IXC. O sistema conta, por colaborador e por dia, os registros feitos e o FCR, calculado assim: FCR = (registros − OS) ÷ registros × 100, ou seja, a porcentagem dos registros que não viraram OS. O arquivo é lido no seu navegador; só os totais são enviados. Nada é apagado.'),
       arq, h('div', { style: 'margin-top:12px' }, msg), area);
   }
 
@@ -340,6 +340,7 @@
         h('div', { class: 'notas' }, [5, 4, 3, 2, 1].map(k => campo('n' + k, 'Nota ' + k, { min: '0', step: '1' }))),
         h('div', { class: 'sec' }, 'FCR'),
         h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' })),
+        (el.osInfo = h('div', { class: 'aviso', style: 'margin-top:8px' })),
         h('div', { class: 'sec' }, 'Qualidade de registro (OPA × IXC)'),
         h('div', { class: 'grid2' }, campo('atend', 'Volume atendido no OPA', { min: '1', step: '1' }), campo('registros', 'Registros feitos no IXC', { min: '0', step: '1' })),
         (el.previa = h('div', { class: 'prev' })),
@@ -352,6 +353,9 @@
         el.fcr.value = reg.fcr; el.atend.value = reg.atend; el.registros.value = reg.registros != null ? reg.registros : '';
       }
       else if (L.ixc.has(u.id)) { const x = L.ixc.get(u.id); el.fcr.value = x.fcr; el.registros.value = x.registros; }
+      const base = L.ixc.get(u.id) || (reg && reg.os != null ? { registros: reg.registros, semOs: reg.registros - reg.os } : null);
+      if (base) el.osInfo.replaceChildren(h('b', {}, `${base.registros - base.semOs} de ${base.registros} registros viraram OS. `), `FCR = (registros − OS) ÷ registros × 100 = (${base.registros} − ${base.registros - base.semOs}) ÷ ${base.registros} × 100 = ${nf(base.semOs / base.registros * 100, 1)}%`);
+      else el.osInfo.hidden = true;
       previa();
     }
 

@@ -33,6 +33,7 @@
     ['dias', 'Dias', p => p.dias, p => p.dias],
     ['atend', 'Volume OPA', p => p.atend, p => p.atend],
     ['registros', 'Registros IXC', p => p.registros == null ? '–' : p.registros, p => p.registros == null ? '' : p.registros],
+    ['os', 'Viraram OS', p => p.os == null ? '–' : p.os, p => p.os == null ? '' : p.os],
     ['qual', 'Qualidade %', p => fmt(p.qual, 1), p => num(p.qual)],
     ['csat', 'CSAT', p => fmt(p.csat, 2), p => num(p.csat)],
     ['avaliacoes', 'Avaliações', p => p.avaliacoes, p => p.avaliacoes],
@@ -55,7 +56,7 @@
     const dec = v => (typeof v === 'number' ? String(v).replace('.', ',') : v);
     const linhas = [COLS.map(c => c[1]), ...g.pessoas.map(p => COLS.map(c => dec(c[3](p))))];
     const t = g.time;
-    linhas.push(COLS.map(c => ({ apelido: 'TIME (consolidado)', dias: t.dias, atend: t.atend, registros: t.registros, qual: t.qual, csat: t.csat, avaliacoes: t.avaliacoes, fcr: t.fcr, tma: t.tma, pontos: t.pontosTotais, bonus: t.bonus }[c[0]] ?? '')).map(dec));
+    linhas.push(COLS.map(c => ({ apelido: 'TIME (consolidado)', dias: t.dias, atend: t.atend, registros: t.registros, os: t.os, qual: t.qual, csat: t.csat, avaliacoes: t.avaliacoes, fcr: t.fcr, tma: t.tma, pontos: t.pontosTotais, bonus: t.bonus }[c[0]] ?? '')).map(dec));
     return '\ufeff' + linhas.map(l => l.map(esc).join(';')).join('\r\n');
   }
 
@@ -70,7 +71,7 @@
       const lista = [...g.pessoas].sort((a, b) => { const x = col[3](a), y = col[3](b); const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR'); return (ordem.asc ? r : -r) || a.apelido.localeCompare(b.apelido, 'pt-BR'); });
       const th = COLS.map(c => h('th', { style: 'cursor:pointer;white-space:nowrap', title: 'Ordenar', onclick: () => { ordem = { k: c[0], asc: ordem.k === c[0] ? !ordem.asc : false }; desenha(); } }, c[1] + (ordem.k === c[0] ? (ordem.asc ? ' ▲' : ' ▼') : '')));
       const cel = (c, p) => h('td', { class: ['qual', 'csat', 'fcr', 'tma'].includes(c[0]) ? corIndicador(c[0], p[c[0]]) : '', style: c[0] === 'apelido' || c[0] === 'nome' ? 'text-align:left;white-space:nowrap' : 'white-space:nowrap' }, c[2](p));
-      const total = COLS.map(c => h('td', { style: 'font-weight:700;white-space:nowrap;' + (c[0] === 'apelido' ? 'text-align:left' : '') }, { apelido: 'TIME', dias: t.dias, atend: t.atend, registros: t.registros ?? '–', qual: fmt(t.qual, 1), csat: fmt(t.csat, 2), avaliacoes: t.avaliacoes, fcr: fmt(t.fcr, 1), tma: mmss(t.tma), pontos: fmt(t.pontosTotais, 1), bonus: fmt(t.bonus, 1) }[c[0]] ?? ''));
+      const total = COLS.map(c => h('td', { style: 'font-weight:700;white-space:nowrap;' + (c[0] === 'apelido' ? 'text-align:left' : '') }, { apelido: 'TIME', dias: t.dias, atend: t.atend, registros: t.registros ?? '–', os: t.os ?? '–', qual: fmt(t.qual, 1), csat: fmt(t.csat, 2), avaliacoes: t.avaliacoes, fcr: fmt(t.fcr, 1), tma: mmss(t.tma), pontos: fmt(t.pontosTotais, 1), bonus: fmt(t.bonus, 1) }[c[0]] ?? ''));
       tabela.replaceChildren(h('table', { class: 'tbl-esq', style: 'min-width:1100px' }, h('thead', {}, h('tr', {}, th)), h('tbody', {}, lista.map(p => h('tr', { style: p.lancamentos ? '' : 'opacity:.6' }, COLS.map(c => cel(c, p)))), h('tr', { style: 'border-top:2px solid var(--line)' }, total))));
     }
     desenha();
@@ -152,6 +153,7 @@
         kpi('Qualidade de registro', fmt(t.qual, 1) + '%', delta(t.qual, a.qual, 1)),
         kpi('CSAT do time', fmt(t.csat, 2), h('span', {}, delta(t.csat, a.csat, 2), h('span', { class: 'muted' }, ` · ${t.avaliacoes} avaliações`))),
         kpi('FCR', fmt(t.fcr, 1) + '%', delta(t.fcr, a.fcr, 1)),
+        kpi('Registros que viraram OS', t.os == null ? '–' : fmt(t.os, 0), h('span', { class: 'muted' }, t.os == null ? 'Importe a base do IXC' : `${fmt(t.osRegistros ? t.os / t.osRegistros * 100 : 0, 1)}% dos ${fmt(t.osRegistros, 0)} registros · FCR = (registros − OS) ÷ registros`)),
         kpi('TMA', mmss(t.tma), delta(t.tma, a.tma, 0, true)),
         kpi('Pontos do time', fmt(t.pontosTotais, 1), h('span', { class: 'muted' }, `média ${fmt(t.pontosMedios, 1)} por pessoa`)),
         kpi('Cobertura de lançamentos', cobertura + '%', h('span', { class: 'muted' }, `${t.comLancamento} de ${t.atendentes} com lançamento`))),

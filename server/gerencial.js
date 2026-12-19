@@ -22,6 +22,8 @@ function agregar(es) {
   return {
     lancamentos: es.length, dias: new Set(es.map(e => e.data)).size, atend, registros: comReg.length ? registros : null,
     qual: atendReg ? r1(registros / atendReg * 100) : null,
+    os: es.some(e => e.os != null) ? es.reduce((s, e) => s + (e.os || 0), 0) : null,   // só dos lançamentos com a base do IXC importada
+    osRegistros: es.filter(e => e.os != null).reduce((s, e) => s + e.registros, 0),
     csat: aval ? r2(Scoring.csatMedia(notas)) : null, avaliacoes: aval, notas,
     fcr: es.length ? r1(pond(e => e.fcr)) : null, tma: es.length ? Math.round(pond(e => e.tmaSeg)) : null,
     diasSemCsat: es.filter(e => !S5.some(k => e.notas[k] > 0)).length

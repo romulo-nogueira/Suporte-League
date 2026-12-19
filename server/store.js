@@ -319,7 +319,10 @@ class Store {
     if (!Number.isInteger(entrada.registros) || entrada.registros < 0 || entrada.registros > 100000) return { erro: 'Informe a quantidade de registros feitos no IXC.' };
     const calc = Scoring.calcular(await this.configNaData(data), entrada);
     if (!calc) return { erro: 'Dados incompletos para calcular os pontos.' };
-    const reg = { data, userId, ...entrada, csatMedia: calc.csatMedia, ...(calc.semCsat ? { semCsat: true } : {}), pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
+    // OS: se a base do IXC importada bate com o que está sendo lançado (mesmos registros e FCR), guarda quantos viraram OS
+    const x = (await this.d.listIxc({ data, userId }))[0];
+    const os = x && x.registros === entrada.registros && Math.abs(x.fcr - entrada.fcr) < 0.05 ? { os: x.registros - x.semOs } : {};
+    const reg = { data, userId, ...entrada, ...os, csatMedia: calc.csatMedia, ...(calc.semCsat ? { semCsat: true } : {}), pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
     await this.d.saveEntry(reg);
     return { entrada: reg };
   }

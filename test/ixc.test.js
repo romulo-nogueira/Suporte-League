@@ -40,6 +40,14 @@ const csv = [
   const e = (await s.entradas({ data: '2026-12-01', userId: ana.id }))[0];
   assert.strictEqual(e.registros, 3); assert.strictEqual(e.fcr, 66.7); assert.strictEqual(e.tmaSeg, 360); assert.deepStrictEqual(e.notas[5], 4, 'não mexe em TMA nem notas');
   assert.ok(e.total > 0 && e.atend === 50);
+  assert.strictEqual(e.os, 1, 'guarda quantos registros viraram OS (3 registros, 2 sem OS)');
+  const { painelAtendente } = require('../server/ranking.js'), { painelGerencial } = require('../server/gerencial.js');
+  const pa = await painelAtendente(s, ana.id, '2026-12');
+  assert.strictEqual(pa.ultimo.valores.os, 1, 'painel do atendente mostra as OS do dia'); assert.strictEqual(pa.mensal.os, 1); assert.strictEqual(pa.mensal.osRegistros, 3);
+  assert.strictEqual((await painelGerencial(s, '2026-12')).time.os, 1, 'gerencial soma as OS');
+  await s.lancar('2026-12-01', ana.id, { tmaSeg: 360, notas: { 5: 4 }, fcr: 50, atend: 50, registros: 3 });   // FCR digitado à mão ≠ base: não afirma OS
+  assert.strictEqual((await s.entradas({ data: '2026-12-01', userId: ana.id }))[0].os, undefined, 'só guarda OS quando bate com a base importada');
+  await s.importarIxc(r.linhas, { 'ANA MARIA SOUZA': ana.id, 'Bruno Lima': bia.id });
   const g = await s.listarIxc({ data: '2026-12-02' });
   assert.strictEqual(g.length, 1); assert.strictEqual(g[0].fcr, 100); assert.strictEqual(g[0].registros, 1);
   assert.strictEqual((await s.entradas({ data: '2026-12-02' })).length, 0, 'dia sem lançamento só fica guardado (nada é criado)');

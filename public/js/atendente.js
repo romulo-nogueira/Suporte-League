@@ -179,7 +179,10 @@
           h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, i.nome), s && h('span', { class: s[1] }, s[0])),
           h('div', { class: 'big' }, fmt(k, ultimo.valores[k])),
           h('div', { class: 'muted' }, (k === 'csat' && ultimo.pontos[k] == null ? `Meta ${fmt(k, i.meta)} · sem avaliações neste dia (peso redistribuído)` : `Meta ${fmt(k, i.meta)} · ${nf(ultimo.pontos[k])} pts`) + (ultimo.trava && ultimo.pontos[k] != null && (k === 'tma' || k === 'prod') ? ' (½ pela trava)' : '')),
-          h('div', { class: 'muted' }, k === 'qual' ? `Mês: ${fmt(k, mensal[k])}${ultimo.valores.registros != null ? ` · dia: ${ultimo.valores.registros} registros no IXC / ${ultimo.valores.prod} no OPA` : ''}` : `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`));
+          k === 'fcr' && ultimo.valores.os != null && ultimo.valores.registros > 0 ? h('div', { class: 'muted' }, `Dia: ${ultimo.valores.os} de ${ultimo.valores.registros} registros viraram OS → (${ultimo.valores.registros} − ${ultimo.valores.os}) ÷ ${ultimo.valores.registros} = ${nf((ultimo.valores.registros - ultimo.valores.os) / ultimo.valores.registros * 100, 1)}%`) : '',
+          k === 'fcr' && mensal.os != null && mensal.osRegistros > 0 ? h('div', { class: 'muted' }, `Mês: ${mensal.os} OS em ${mensal.osRegistros} registros`) : '',
+          h('div', { class: 'muted' }, k === 'qual' ? `Mês: ${fmt(k, mensal[k])}${ultimo.valores.registros != null ? ` · dia: ${ultimo.valores.registros} registros no IXC / ${ultimo.valores.prod} no OPA` : ''}` : `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`,
+          k === 'fcr' ? h('div', { class: 'muted', style: 'font-size:11.5px' }, 'FCR = (registros − OS) ÷ registros') : ''));
       }));
 
       alvo.replaceChildren(topo, apelidoCard(), bannerFesta(novidades(d)),
