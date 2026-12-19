@@ -25,6 +25,7 @@ const { painelGerencial } = require('../server/gerencial.js');
   assert.strictEqual(A.atend, 150); assert.strictEqual(A.registros, 138); assert.strictEqual(A.qual, 92);
   assert.strictEqual(A.csat, 4.8, 'CSAT só pelas notas existentes'); assert.strictEqual(A.diasSemCsat, 1); assert.strictEqual(A.dias, 2);
   assert.strictEqual(A.fcr, 86.7, 'FCR ponderado pelo volume'); assert.strictEqual(A.tma, 340);
+  assert.strictEqual(A.porDia.length, 2, 'ficha: um item por dia lançado'); assert.deepStrictEqual([A.porDia[0].data, A.porDia[0].registros, A.porDia[0].avaliacoes], ['2026-12-02', 98, 10]);
   assert.strictEqual(g.time.atend, 210, 'consolidado soma o time'); assert.strictEqual(g.time.lancamentos, 3);
   assert.strictEqual(g.time.comLancamento, 2); assert.deepStrictEqual(g.time.semLancamento, ['Cacá']);
   assert.strictEqual(g.serie.length, 2, 'uma linha por dia lançado'); assert.strictEqual(g.serie[0].lancaram, 2);

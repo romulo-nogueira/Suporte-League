@@ -98,7 +98,7 @@
   /* ---------- modal de administração ---------- */
   function abrirAdmin() {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
+    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -107,12 +107,13 @@
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Painel de controle' },
         h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
+    let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
-      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r), dash: r => window.Gerencial.dashboard(r), metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
+      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
-      ov.firstChild.classList.toggle('largo', id === 'geral' || id === 'dash');
+      ov.firstChild.classList.toggle('largo', id === 'geral' || id === 'dash' || id === 'ficha');
       body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
       render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
     }
