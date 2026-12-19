@@ -21,7 +21,7 @@ button, input, select { font: inherit; color: inherit; }
 .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
 
 /* login */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login { min-height: calc(100vh - 52px); display: grid; place-items: center; padding: 16px; }
 .login form { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 28px; width: min(380px, 100%); display: grid; gap: 14px; }
 .login h1 { font-size: 20px; }
 
@@ -449,3 +449,6 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
 .hbar .fill { display: block; height: 100%; border-radius: 6px; }
 .hbar .marca { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--warn); }
 .hbar .qtd { text-align: right; font-weight: 650; }
+
+/* rodapé */
+.rodape { text-align: center; color: var(--muted); font-size: 12.5px; padding: 6px 16px 22px; }
