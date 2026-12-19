@@ -85,7 +85,7 @@ class Store {
   /* ----- usuários ----- */
   /** Nome exibido no painel, no ranking e no mural: o apelido (se houver) ou, para cadastros antigos, o nome. */
   exibicao(u) { return u.apelido || (u.semApelido ? SEM_APELIDO : u.nome); }
-  publico(u) { return { id: u.id, nome: u.nome, tema: u.tema === 'dark' || u.tema === 'light' ? u.tema : '', apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', apelidoLiberaEm: u.apelido && u.apelidoMes && u.apelidoMes >= hoje().slice(0, 7) ? liberaApelido(u.apelidoMes) : '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
+  publico(u) { return { id: u.id, nome: u.nome, tema: u.tema === 'dark' || u.tema === 'light' ? u.tema : '', apelido: u.apelido || '', apelidoPedido: u.apelidoPedido || '', apelidoLiberaEm: u.apelido && u.apelidoMes && u.apelidoMes >= hoje().slice(0, 7) ? liberaApelido(u.apelidoMes) : '', semApelido: !!u.semApelido, exibicao: this.exibicao(u), usuario: u.usuario, papel: u.papel, ativo: u.ativo, avatar: u.avatar, nomeIxc: u.nomeIxc || '', demo: !!u.demo, trocarSenha: !!u.trocarSenha }; }
   userByLogin(login) { return this.d.userByUsuario(String(login).trim().toLowerCase()); }
   userById(id) { return this.d.userById(String(id)); }
   async existeAdmin() { return (await this.d.listUsers()).some(u => u.papel === 'admin'); }
@@ -208,6 +208,7 @@ class Store {
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
     for (const e of await this.d.listEntries({ userId: u.id })) await this.d.deleteEntry(e.data, u.id);
     for (const b of await this.d.listBonus({ userId: u.id })) await this.d.deleteBonus(b.id);
+    for (const x of await this.d.listIxc({ userId: u.id })) await this.d.deleteIxc(x.data, u.id);
     for (const c of await this.d.listComentarios()) if (c.userId === u.id) await this.d.deleteComentario(c.id);
     await this.d.deleteUser(u.id);
     return { ok: true };
@@ -220,6 +221,7 @@ class Store {
     let lancamentos = 0, bonus = 0, recados = 0;
     for (const e of await this.d.listEntries({})) { await this.d.deleteEntry(e.data, e.userId); lancamentos++; }   // inclui sobras de quem já foi excluído
     for (const b of await this.d.listBonus({})) { await this.d.deleteBonus(b.id); bonus++; }
+    for (const x of await this.d.listIxc({})) await this.d.deleteIxc(x.data, x.userId);
     for (const c of await this.d.listComentarios()) if (!admins.has(c.userId)) { await this.d.deleteComentario(c.id); recados++; }
     for (const u of atendentes) await this.d.deleteUser(u.id);
     return { ok: true, ids: atendentes.map(u => u.id), atendentes: atendentes.length, lancamentos, bonus, recados };
@@ -321,6 +323,35 @@ class Store {
     await this.d.saveEntry(reg);
     return { entrada: reg };
   }
+  /* ----- importação da base do IXC: registros e FCR por dia e pessoa ----- */
+  listarIxc(filtro) { return this.d.listIxc(filtro); }
+  /** linhas: [{ nome (como está no IXC), data, total (registros), semOs (registros que não viraram OS) }]
+   *  vinculos: { nome no IXC → id do atendente } (ignora quem ficou sem vínculo). Guarda o vínculo na pessoa para as próximas importações.
+   *  Registros = total do dia; FCR = % dos registros que não viraram OS. Quem já tem lançamento no dia é recalculado na hora;
+   *  quem não tem fica guardado e preenche o formulário de lançamento. Não apaga nada. */
+  async importarIxc(linhas, vinculos) {
+    if (!Array.isArray(linhas) || linhas.length > 20000) return { erro: 'Dados da importação inválidos.' };
+    const usuarios = new Map((await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => [u.id, u]));
+    const alvo = new Map();   // nome no IXC → usuário
+    for (const [nome, id] of Object.entries(vinculos || {})) { const u = usuarios.get(String(id)); if (u && String(nome).trim()) alvo.set(String(nome), u); }
+    for (const [nome, u] of alvo) if (u.nomeIxc !== nome) { await this._gravarUser({ ...u, nomeIxc: nome.slice(0, 80) }); u.nomeIxc = nome; }
+    const res = { dias: 0, guardados: 0, recalculados: 0, ignorados: 0, pessoas: new Set(), erros: [] };
+    for (const l of linhas) {
+      const u = alvo.get(String(l.nome));
+      const total = Number(l.total), semOs = Number(l.semOs);
+      if (!u || !DATA_RE.test(String(l.data)) || !Number.isInteger(total) || total < 1 || total > 100000 || !Number.isInteger(semOs) || semOs < 0 || semOs > total) { res.ignorados += l.total || 1; continue; }
+      const fcr = Math.round(semOs / total * 1000) / 10;
+      await this.d.saveIxc({ data: l.data, userId: u.id, registros: total, semOs, fcr, importadoEm: new Date().toISOString() });
+      res.guardados++; res.pessoas.add(u.id);
+      const ja = (await this.d.listEntries({ data: l.data, userId: u.id }))[0];
+      if (ja) {
+        const r = await this.lancar(l.data, u.id, { tmaSeg: ja.tmaSeg, notas: ja.notas, fcr, atend: ja.atend, registros: total });
+        if (r.erro) res.erros.push(`${u.exibicao} em ${l.data}: ${r.erro}`); else res.recalculados++;
+      }
+    }
+    return { ...res, dias: new Set(linhas.map(l => l.data)).size, pessoas: res.pessoas.size };
+  }
+
   excluirLancamento(data, userId) { return this.d.deleteEntry(data, userId); }
 
   /* ----- bônus manuais (reconhecimento: só somam pontos, nunca tiram) ----- */
