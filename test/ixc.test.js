@@ -30,6 +30,9 @@ const csv = [
   const sug = IXC.sugerir(['ANA MARIA SOUZA', 'Bruno Lima', 'Zé Ninguém'], [{ id: 'a', nome: 'Ana Souza' }, { id: 'b', nome: 'Bruno Lima' }, { id: 'c', nome: 'Outra Pessoa', nomeIxc: 'Zé Ninguém' }]);
   assert.deepStrictEqual(sug, { 'ANA MARIA SOUZA': 'a', 'Bruno Lima': 'b', 'Zé Ninguém': 'c' }, 'sugere por primeiro+último nome, nome igual e vínculo salvo');
 
+  const sug2 = IXC.sugerir(['FÁBIO SINÉZIO ARAGÃO SANTOS', 'JOÃO PEDRO ANDRADE CANTANHEDE', 'JOÃO GUILHERME SOARES OLIVEIRA'], [{ id: 'f', nome: 'Fábio Aragão' }, { id: 'j1', nome: 'João Oliveira' }, { id: 'j2', nome: 'João Pedro' }]);
+  assert.deepStrictEqual(sug2, { 'FÁBIO SINÉZIO ARAGÃO SANTOS': 'f', 'JOÃO PEDRO ANDRADE CANTANHEDE': 'j2', 'JOÃO GUILHERME SOARES OLIVEIRA': 'j1' }, 'reconhece nome parcial (sem apelido) e não confunde dois Joões');
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ixc-'));
   const s = await Store.comDriver(new JsonDriver(dir));
   const ana = (await s.criarUsuario({ nome: 'Ana Souza', apelido: 'Aninha', usuario: 'ana', senha: 'abc12345' })).user;
