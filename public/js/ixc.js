@@ -64,6 +64,10 @@
         const cand = atendentes.filter(a => { const p = sem(a.nome).split(' '); return p.length > 1 && p[0] === partes[0] && p[p.length - 1] === partes[partes.length - 1]; });
         if (cand.length === 1) u = cand[0];
       }
+      if (!u && partes.length > 1) {   // todas as palavras do nome cadastrado aparecem no nome do IXC (ex.: "Fábio Aragão" ↔ "Fábio Sinézio Aragão Santos")
+        const cand = atendentes.filter(a => { const p = sem(a.nome).split(' ').filter(x => x.length > 1); return p.length > 1 && p.every(x => partes.includes(x)); });
+        if (cand.length === 1) u = cand[0];
+      }
       out[n] = u ? u.id : '';
     }
     return out;
