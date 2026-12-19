@@ -178,7 +178,7 @@
         return h('div', { class: 'card kpi' },
           h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, i.nome), s && h('span', { class: s[1] }, s[0])),
           h('div', { class: 'big' }, fmt(k, ultimo.valores[k])),
-          h('div', { class: 'muted' }, `Meta ${fmt(k, i.meta)} · ${nf(ultimo.pontos[k])} pts` + (ultimo.trava && ultimo.pontos[k] != null && (k === 'tma' || k === 'prod') ? ' (½ pela trava)' : '')),
+          h('div', { class: 'muted' }, (k === 'csat' && ultimo.pontos[k] == null ? `Meta ${fmt(k, i.meta)} · sem avaliações neste dia (peso redistribuído)` : `Meta ${fmt(k, i.meta)} · ${nf(ultimo.pontos[k])} pts`) + (ultimo.trava && ultimo.pontos[k] != null && (k === 'tma' || k === 'prod') ? ' (½ pela trava)' : '')),
           h('div', { class: 'muted' }, k === 'qual' ? `Mês: ${fmt(k, mensal[k])}${ultimo.valores.registros != null ? ` · dia: ${ultimo.valores.registros} registros no IXC / ${ultimo.valores.prod} no OPA` : ''}` : `Mês: ${fmt(k, mensal[k])}${k === 'prod' ? ' /dia' : ''}`));
       }));
 

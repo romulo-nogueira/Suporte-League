@@ -60,7 +60,10 @@ async function cenarios(nome, driver) {
   const dado = { tmaSeg: 380, notas: { 5: 12, 4: 8 }, fcr: 83, atend: 55, registros: 53 };
   const l = await s.lancar('2026-12-08', ana.id, dado);
   assert.ok(l.entrada && l.entrada.total > 0 && l.entrada.csatMedia === 4.6, t('lança e calcula'));
-  assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, notas: {} })).erro, t('exige avaliações'));
+  const sc = await s.lancar('2026-12-09', ana.id, { ...dado, notas: {} });   // sem nenhuma avaliação de CSAT: pontua só os demais indicadores
+  assert.ok(sc.entrada && sc.entrada.semCsat && sc.entrada.csatMedia === null && sc.entrada.total > 0 && !sc.entrada.trava, t('dia sem avaliações é aceito'));
+  assert.strictEqual((await s.entradas({ userId: ana.id })).find(e => e.data === '2026-12-09').pontos.csat, null, t('grava sem pontos de CSAT'));
+  await s.excluirLancamento('2026-12-09', ana.id);
   assert.ok((await s.lancar('2026-12-08', 'inexistente', dado)).erro, t('atendente inexistente'));
   assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, registros: undefined })).erro, t('exige registros do IXC'));
   assert.ok((await s.lancar('2026-12-08', ana.id, { ...dado, atend: 0 })).erro, t('exige volume do OPA'));
