@@ -243,10 +243,11 @@
       el.salvar.disabled = false;
       const tot = soma5(e.notas);
       el.previa.replaceChildren(
-        h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', {}, h('div', { class: 'muted' }, 'Pontos do dia'), h('div', { class: 'tot' }, nf(c.total))), h('div', { class: 'muted' }, `CSAT médio ${nf(c.csatMedia, 2)} (${tot} avaliações)`)),
+        h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', {}, h('div', { class: 'muted' }, 'Pontos do dia'), h('div', { class: 'tot' }, nf(c.total))), h('div', { class: 'muted' }, c.semCsat ? 'Sem avaliações de CSAT' : `CSAT médio ${nf(c.csatMedia, 2)} (${tot} avaliações)`)),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Indicador'), h('th', {}, 'Resultado'), h('th', {}, 'Meta'), h('th', {}, 'Pontos'), h('th', {}, 'Peso'))),
-          h('tbody', {}, S.indicadoresDe(L.config).map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
-            h('td', {}, nf(c.pontos[k]) + (c.trava && (k === 'tma' || k === 'prod') ? ' ½' : '')), h('td', {}, I[k].peso + '%'))))),
+          h('tbody', {}, S.indicadoresDe(L.config).map(k => h('tr', {}, h('td', {}, I[k].nome), h('td', {}, c.semCsat && k === 'csat' ? '–' : fmtVal(k, c.valores[k])), h('td', {}, fmtVal(k, I[k].meta)),
+            h('td', {}, c.semCsat && k === 'csat' ? '–' : nf(c.pontos[k]) + (c.trava && (k === 'tma' || k === 'prod') ? ' ½' : '')), h('td', {}, c.semCsat && k === 'csat' ? 'redistribuído' : I[k].peso + '%'))))),
+        c.semCsat && h('div', { class: 'aviso' }, 'Sem avaliações de CSAT neste dia: os pontos contam só os demais indicadores, com o peso do CSAT redistribuído entre eles. A trava de CSAT não se aplica.') ||
         c.trava && h('div', { class: 'aviso' }, `Trava de qualidade: CSAT abaixo de ${nf(L.config.travaCsatMin, 1)}, então o TMA vale metade (½).`) || '');
     }
     const soma5 = n => [1, 2, 3, 4, 5].reduce((s, k) => s + (n[k] || 0), 0);

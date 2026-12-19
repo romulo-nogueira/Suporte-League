@@ -43,21 +43,28 @@
   /** Qualidade de registro (%): registros no IXC ÷ atendimentos no OPA. NaN se não houver atendimentos. */
   const qualidade = (registros, atend) => (Number(atend) > 0 && isFinite(Number(registros)) ? Number(registros) / Number(atend) * 100 : NaN);
 
-  /** entrada: { tmaSeg, notas:{1..5}, fcr, atend (volume no OPA), registros (no IXC) }  →  { csatMedia, valores, pontos, trava, total } */
+  /** Sem notas de CSAT, `csatMedia` é null e `semCsat` true. entrada: { tmaSeg, notas:{1..5}, fcr, atend (volume no OPA), registros (no IXC) }  →  { csatMedia, valores, pontos, trava, total } */
   function calcular(config, entrada) {
     const I = config.indicadores, teto = config.teto;
     const media = csatMedia(entrada.notas);
     const KS = indicadoresDe(config);
     const valores = { csat: media, fcr: Number(entrada.fcr), tma: Number(entrada.tmaSeg), qual: qualidade(entrada.registros, entrada.atend), prod: Number(entrada.atend) };
-    if (media == null || KS.some(k => !isFinite(valores[k]))) return null;
+    // Dia sem nenhuma avaliação de CSAT: pontua só os indicadores lançados. O peso do CSAT é redistribuído
+    // proporcionalmente entre eles (o total continua na mesma escala) e a trava de CSAT não se aplica.
+    const semCsat = media == null;
+    const usados = KS.filter(k => !(semCsat && k === 'csat'));
+    if (usados.some(k => !isFinite(valores[k]))) return null;
     const pontos = {};
-    for (const k of KS) pontos[k] = pontosIndicador(I[k], valores[k], teto);
-    const trava = media < config.travaCsatMin;
+    for (const k of usados) pontos[k] = pontosIndicador(I[k], valores[k], teto);
+    const trava = !semCsat && media < config.travaCsatMin;
     if (trava) { pontos.tma /= 2; if (pontos.prod != null) pontos.prod /= 2; }
-    let total = 0;
-    for (const k of KS) total += pontos[k] * I[k].peso / 100;
-    for (const k of KS) pontos[k] = r1(pontos[k]);
-    return { csatMedia: Math.round(media * 100) / 100, valores, pontos, trava, total: r1(total) };
+    let total = 0, pesos = 0;
+    for (const k of usados) { total += pontos[k] * I[k].peso; pesos += I[k].peso; }
+    if (!(pesos > 0)) return null;
+    total /= pesos;
+    for (const k of usados) pontos[k] = r1(pontos[k]);
+    if (semCsat) pontos.csat = null;
+    return { csatMedia: semCsat ? null : Math.round(media * 100) / 100, semCsat, valores, pontos, trava, total: r1(total) };
   }
 
   /** Valida a configuração; devolve texto de erro ou ''. */

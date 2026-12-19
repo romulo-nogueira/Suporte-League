@@ -316,8 +316,8 @@ class Store {
     if (!Number.isInteger(entrada.atend) || entrada.atend < 1 || entrada.atend > 100000) return { erro: 'Informe o volume atendido no OPA (maior que zero).' };
     if (!Number.isInteger(entrada.registros) || entrada.registros < 0 || entrada.registros > 100000) return { erro: 'Informe a quantidade de registros feitos no IXC.' };
     const calc = Scoring.calcular(await this.configNaData(data), entrada);
-    if (!calc) return { erro: 'Informe ao menos uma avaliação de CSAT.' };
-    const reg = { data, userId, ...entrada, csatMedia: calc.csatMedia, pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
+    if (!calc) return { erro: 'Dados incompletos para calcular os pontos.' };
+    const reg = { data, userId, ...entrada, csatMedia: calc.csatMedia, ...(calc.semCsat ? { semCsat: true } : {}), pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
     await this.d.saveEntry(reg);
     return { entrada: reg };
   }

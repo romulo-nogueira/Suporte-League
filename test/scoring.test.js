@@ -40,8 +40,8 @@ assert.deepStrictEqual(S.indicadoresDe(antigo), S.INDICADORES_LEGADO);
 assert.strictEqual(S.validarConfig(antigo), '');
 assert.strictEqual(S.calcular(antigo, { tmaSeg: 360, notas: { 5: 10 }, fcr: 80, atend: 55 }).pontos.prod, 105);
 
-// sem avaliações → não calcula
-assert.strictEqual(S.calcular(cfg, { tmaSeg: 360, notas: {}, fcr: 80, atend: 50, registros: 50 }), null);
+// sem avaliações → calcula só com os demais indicadores (veja o bloco "sem CSAT" no fim)
+assert.ok(S.calcular(cfg, { tmaSeg: 360, notas: {}, fcr: 80, atend: 50, registros: 50 }).semCsat);
 
 // validação de pesos
 const ruim = JSON.parse(JSON.stringify(cfg)); ruim.indicadores.csat.peso = 50;
@@ -53,3 +53,23 @@ const v = [{ from: '2000-01-01', config: 'a' }, { from: '2026-12-01', config: 'b
 assert.strictEqual(S.configNaData(v, '2026-11-30').config, 'a');
 assert.strictEqual(S.configNaData(v, '2026-12-01').config, 'b');
 console.log('scoring: ok');
+
+/* Dia sem nenhuma avaliação de CSAT: pontua só os indicadores lançados, com o peso do CSAT redistribuído. */
+(function () {
+  const assert = require('assert');
+  const S = require('../public/js/scoring.js');
+  const cfg = S.CONFIG_PADRAO;
+  const base = { tmaSeg: 360, fcr: 80, atend: 100, registros: 95 };   // tudo exatamente na meta
+  const com = S.calcular(cfg, { ...base, notas: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 10 } });
+  const sem = S.calcular(cfg, { ...base, notas: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
+  assert.ok(sem && sem.semCsat && sem.csatMedia === null && sem.pontos.csat === null, 'calcula sem CSAT');
+  assert.strictEqual(sem.total, 100, 'tudo na meta = 100 pontos, mesmo sem CSAT (escala preservada)');
+  assert.ok(!sem.trava, 'sem CSAT não há trava');
+  assert.ok(!com.semCsat);
+  // FCR 10 pontos acima da meta (+20 pts) com pesos 25/25/20: (120*25 + 100*25 + 100*20)/70 ≈ 107,1
+  const sem2 = S.calcular(cfg, { ...base, fcr: 90, notas: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
+  assert.strictEqual(sem2.total, 107.1, 'peso do CSAT redistribuído proporcionalmente');
+  // dado faltando que não é CSAT continua sendo erro
+  assert.strictEqual(S.calcular(cfg, { ...base, fcr: NaN, notas: { 5: 0 } }), null);
+  console.log('scoring sem CSAT: ok');
+})();
