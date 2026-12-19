@@ -230,17 +230,24 @@
     function mostrar(r) {
       const nomes = [...new Set(r.linhas.map(l => l.nome))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
       const sug = window.IXC.sugerir(nomes, atend), sel = {};
-      const tot = n => r.linhas.filter(l => l.nome === n).reduce((s, l) => ({ t: s.t + l.total, o: s.o + l.semOs }), { t: 0, o: 0 });
       const datas = [...new Set(r.linhas.map(l => l.data))].sort();
+      let guardada = ''; try { guardada = localStorage.getItem('suporte-league:ixc-desde') || ''; } catch (e) { /* sem armazenamento */ }
+      const desde = h('input', { type: 'date', value: guardada >= datas[0] && guardada <= datas[datas.length - 1] ? guardada : datas[0], min: datas[0], max: datas[datas.length - 1], 'aria-label': 'Importar a partir do dia' });
+      const incluidas = () => r.linhas.filter(l => !desde.value || l.data >= desde.value);   // dias antes da data escolhida não entram
+      const tot = n => incluidas().filter(l => l.nome === n).reduce((s, l) => ({ t: s.t + l.total, o: s.o + l.semOs }), { t: 0, o: 0 });
+      const celulas = {};
       const linhas = nomes.map(n => {
         const t = tot(n);
+        celulas[n] = [h('td', {}, t.t), h('td', {}, t.t ? nf(t.o / t.t * 100, 1) + '%' : '–')];
         sel[n] = h('select', { 'aria-label': 'Atendente para ' + n }, h('option', { value: '' }, '— ignorar —'), atend.map(u => h('option', { value: u.id, selected: sug[n] === u.id }, u.exibicao + (u.exibicao !== u.nome ? ' · ' + u.nome : ''))));
-        return h('tr', {}, h('td', { style: 'text-align:left' }, n), h('td', {}, t.t), h('td', {}, nf(t.o / t.t * 100, 1) + '%'), h('td', { style: 'text-align:left;min-width:230px' }, sel[n]));
+        return h('tr', {}, h('td', { style: 'text-align:left' }, n), celulas[n][0], celulas[n][1], h('td', { style: 'text-align:left;min-width:230px' }, sel[n]));
       });
       const importar = async () => {
         const vinculos = {}; for (const n of nomes) if (sel[n].value) vinculos[n] = sel[n].value;
         if (!Object.keys(vinculos).length) { toast('Escolha ao menos um atendente.'); return; }
-        const usados = r.linhas.filter(l => vinculos[l.nome]);
+        const usados = incluidas().filter(l => vinculos[l.nome]);
+        if (!usados.length) { toast('Nenhum registro a partir do dia escolhido.'); return; }
+        try { localStorage.setItem('suporte-league:ixc-desde', desde.value); } catch (e) { /* ok */ }
         btn.disabled = true;
         try {
           const o = await api('POST', '/admin/ixc/importar', { linhas: usados, vinculos });
@@ -250,10 +257,19 @@
         btn.disabled = false;
       };
       const btn = h('button', { class: 'btn primary', type: 'button', onclick: importar }, 'Importar para os atendentes escolhidos');
+      const resumo = h('p', { class: 'muted', style: 'margin:6px 0 0' });
+      const atualiza = () => {
+        for (const n of nomes) { const t = tot(n); celulas[n][0].textContent = t.t; celulas[n][1].textContent = t.t ? nf(t.o / t.t * 100, 1) + '%' : '–'; }
+        const inc = incluidas(), dias = new Set(inc.map(l => l.data)).size, ant = datas.filter(d => d < desde.value).length;
+        resumo.textContent = `Entram ${dias} dia(s)${desde.value ? ` (de ${dataBR(desde.value)} em diante)` : ''}${ant ? `; ${ant} dia(s) anteriores ficam de fora` : ''}.`;
+      };
+      desde.addEventListener('change', atualiza);
       area.replaceChildren(
         h('p', { class: 'muted' }, `${r.total} registros de ${dataBR(datas[0])} a ${dataBR(datas[datas.length - 1])} · ${nomes.length} colaboradores${r.semColaborador ? ` · ${r.semColaborador} registro(s) sem colaborador (ignorados)` : ''}. Confira quem é quem; o vínculo fica salvo para as próximas importações.`),
-        h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Colaborador no IXC'), h('th', {}, 'Registros'), h('th', {}, 'FCR'), h('th', {}, 'Atendente'))), h('tbody', {}, linhas)),
+        h('label', { class: 'f', style: 'max-width:230px;margin:0' }, 'Importar a partir do dia', desde), resumo,
+        h('table', { class: 'tbl-esq', style: 'margin-top:10px' }, h('thead', {}, h('tr', {}, h('th', {}, 'Colaborador no IXC'), h('th', {}, 'Registros'), h('th', {}, 'FCR'), h('th', {}, 'Atendente'))), h('tbody', {}, linhas)),
         h('div', { class: 'row end', style: 'margin-top:12px' }, btn));
+      atualiza();
     }
 
     root.replaceChildren(
