@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Store, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
+const { painelGerencial } = require('./gerencial.js');
 
 const RANKING_TOKEN = process.env.RANKING_TOKEN || '';
 const PUB = path.join(__dirname, '..', 'public');
@@ -284,6 +285,7 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true });
     }
 
+    if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
     if (rota === 'GET /api/admin/lancamentos') {
       const data = url.searchParams.get('data') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw erro(400, 'Data inválida.');
