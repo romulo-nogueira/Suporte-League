@@ -238,9 +238,9 @@
       const celulas = {};
       const linhas = nomes.map(n => {
         const t = tot(n);
-        celulas[n] = [h('td', {}, t.t), h('td', {}, t.t ? nf(t.o / t.t * 100, 1) + '%' : '–')];
+        celulas[n] = [h('td', {}, t.t), h('td', {}, t.t - t.o), h('td', {}, t.t ? nf(t.o / t.t * 100, 1) + '%' : '–')];
         sel[n] = h('select', { 'aria-label': 'Atendente para ' + n }, h('option', { value: '' }, '— ignorar —'), atend.map(u => h('option', { value: u.id, selected: sug[n] === u.id }, u.exibicao + (u.exibicao !== u.nome ? ' · ' + u.nome : ''))));
-        return h('tr', {}, h('td', { style: 'text-align:left' }, n), celulas[n][0], celulas[n][1], h('td', { style: 'text-align:left;min-width:230px' }, sel[n]));
+        return h('tr', {}, h('td', { style: 'text-align:left' }, n), celulas[n][0], celulas[n][1], celulas[n][2], h('td', { style: 'text-align:left;min-width:230px' }, sel[n]));
       });
       const importar = async () => {
         const vinculos = {}; for (const n of nomes) if (sel[n].value) vinculos[n] = sel[n].value;
@@ -259,15 +259,16 @@
       const btn = h('button', { class: 'btn primary', type: 'button', onclick: importar }, 'Importar para os atendentes escolhidos');
       const resumo = h('p', { class: 'muted', style: 'margin:6px 0 0' });
       const atualiza = () => {
-        for (const n of nomes) { const t = tot(n); celulas[n][0].textContent = t.t; celulas[n][1].textContent = t.t ? nf(t.o / t.t * 100, 1) + '%' : '–'; }
+        for (const n of nomes) { const t = tot(n); celulas[n][0].textContent = t.t; celulas[n][1].textContent = t.t - t.o; celulas[n][2].textContent = t.t ? nf(t.o / t.t * 100, 1) + '%' : '–'; }
         const inc = incluidas(), dias = new Set(inc.map(l => l.data)).size, ant = datas.filter(d => d < desde.value).length;
-        resumo.textContent = `Entram ${dias} dia(s)${desde.value ? ` (de ${dataBR(desde.value)} em diante)` : ''}${ant ? `; ${ant} dia(s) anteriores ficam de fora` : ''}.`;
+        const reg = inc.reduce((a, l) => a + l.total, 0), os = inc.reduce((a, l) => a + l.total - l.semOs, 0);
+        resumo.textContent = `Total: ${reg} registros, ${os} viraram OS. Entram ${dias} dia(s)${desde.value ? ` (de ${dataBR(desde.value)} em diante)` : ''}${ant ? `; ${ant} dia(s) anteriores ficam de fora` : ''}.`;
       };
       desde.addEventListener('change', atualiza);
       area.replaceChildren(
         h('p', { class: 'muted' }, `${r.total} registros de ${dataBR(datas[0])} a ${dataBR(datas[datas.length - 1])} · ${nomes.length} colaboradores${r.semColaborador ? ` · ${r.semColaborador} registro(s) sem colaborador (ignorados)` : ''}. Confira quem é quem; o vínculo fica salvo para as próximas importações.`),
         h('label', { class: 'f', style: 'max-width:230px;margin:0' }, 'Importar a partir do dia', desde), resumo,
-        h('table', { class: 'tbl-esq', style: 'margin-top:10px' }, h('thead', {}, h('tr', {}, h('th', {}, 'Colaborador no IXC'), h('th', {}, 'Registros'), h('th', {}, 'FCR'), h('th', {}, 'Atendente'))), h('tbody', {}, linhas)),
+        h('table', { class: 'tbl-esq', style: 'margin-top:10px' }, h('thead', {}, h('tr', {}, h('th', {}, 'Colaborador no IXC'), h('th', {}, 'Registros'), h('th', {}, 'Viraram OS'), h('th', {}, 'FCR'), h('th', {}, 'Atendente'))), h('tbody', {}, linhas)),
         h('div', { class: 'row end', style: 'margin-top:12px' }, btn));
       atualiza();
     }
