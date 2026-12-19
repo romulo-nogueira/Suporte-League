@@ -14,6 +14,7 @@ class JsonDriver {
     if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
     if (!this.db.missoes) this.db.missoes = [];   // ... e antes das missões extras
     if (!this.db.comentarios) this.db.comentarios = [];   // ... e do mural
+    if (!this.db.ixc) this.db.ixc = [];   // ... e da importação da base do IXC
     this._save();
   }
   _save() {
@@ -87,7 +88,18 @@ class JsonDriver {
   }
   async deleteComentario(id) { this.db.comentarios = this.db.comentarios.filter(c => c.id !== id); this._save(); }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [] }; this._save(); }
+  /** Base do IXC importada (por dia e pessoa): { data, userId, registros, semOs, fcr, importadoEm }. Alimenta o formulário de lançamento. */
+  async listIxc({ data, desde, ate, userId } = {}) {
+    return this.db.ixc.filter(r => (!data || r.data === data) && (!desde || r.data >= desde) && (!ate || r.data <= ate) && (!userId || r.userId === userId)).map(r => ({ ...r }));
+  }
+  async saveIxc(r) {
+    const i = this.db.ixc.findIndex(x => x.data === r.data && x.userId === r.userId);
+    if (i >= 0) this.db.ixc[i] = r; else this.db.ixc.push(r);
+    this._save();
+  }
+  async deleteIxc(data, userId) { this.db.ixc = this.db.ixc.filter(r => !(r.data === data && r.userId === userId)); this._save(); }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;

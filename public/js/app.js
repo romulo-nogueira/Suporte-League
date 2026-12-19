@@ -98,7 +98,7 @@
   /* ---------- modal de administração ---------- */
   function abrirAdmin() {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['geral', 'Visão geral'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
+    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -108,7 +108,7 @@
         h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     const render = {
-      lanc: abaLancamento, geral: r => window.Gerencial.visaoGeral(r), dash: r => window.Gerencial.dashboard(r), metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
+      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r), dash: r => window.Gerencial.dashboard(r), metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
@@ -208,6 +208,77 @@
     desenha();
   }
 
+  /* ----- importação da base do IXC: registros e FCR de cada pessoa por dia ----- */
+  async function abaIxc(root) {
+    const a = await api('GET', '/admin/atendentes');
+    const atend = a.atendentes.filter(x => x.ativo);
+    const dataBR = d => d.split('-').reverse().join('/'), msg = h('div'), area = h('div');
+    const arq = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'Arquivo CSV do IXC' });
+    const lerArquivo = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('Não consegui ler o arquivo.')); r.readAsText(f, 'utf-8'); });
+
+    arq.addEventListener('change', async () => {
+      area.replaceChildren(); msg.replaceChildren();
+      if (!arq.files[0]) return;
+      try {
+        const r = window.IXC.agregar(await lerArquivo(arq.files[0]));
+        if (r.erro) { msg.replaceChildren(h('p', { class: 'err' }, r.erro)); return; }
+        if (!r.linhas.length) { msg.replaceChildren(h('p', { class: 'err' }, 'Nenhum registro com colaborador e data neste arquivo.')); return; }
+        mostrar(r);
+      } catch (e) { msg.replaceChildren(h('p', { class: 'err' }, e.message)); }
+    });
+
+    function mostrar(r) {
+      const nomes = [...new Set(r.linhas.map(l => l.nome))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
+      const sug = window.IXC.sugerir(nomes, atend), sel = {};
+      const datas = [...new Set(r.linhas.map(l => l.data))].sort();
+      let guardada = ''; try { guardada = localStorage.getItem('suporte-league:ixc-desde') || ''; } catch (e) { /* sem armazenamento */ }
+      const desde = h('input', { type: 'date', value: guardada >= datas[0] && guardada <= datas[datas.length - 1] ? guardada : datas[0], min: datas[0], max: datas[datas.length - 1], 'aria-label': 'Importar a partir do dia' });
+      const incluidas = () => r.linhas.filter(l => !desde.value || l.data >= desde.value);   // dias antes da data escolhida não entram
+      const tot = n => incluidas().filter(l => l.nome === n).reduce((s, l) => ({ t: s.t + l.total, o: s.o + l.semOs }), { t: 0, o: 0 });
+      const celulas = {};
+      const linhas = nomes.map(n => {
+        const t = tot(n);
+        celulas[n] = [h('td', {}, t.t), h('td', {}, t.t - t.o), h('td', {}, t.t ? nf(t.o / t.t * 100, 1) + '%' : '–')];
+        sel[n] = h('select', { 'aria-label': 'Atendente para ' + n }, h('option', { value: '' }, '— ignorar —'), atend.map(u => h('option', { value: u.id, selected: sug[n] === u.id }, u.exibicao + (u.exibicao !== u.nome ? ' · ' + u.nome : ''))));
+        return h('tr', {}, h('td', { style: 'text-align:left' }, n), celulas[n][0], celulas[n][1], celulas[n][2], h('td', { style: 'text-align:left;min-width:230px' }, sel[n]));
+      });
+      const importar = async () => {
+        const vinculos = {}; for (const n of nomes) if (sel[n].value) vinculos[n] = sel[n].value;
+        if (!Object.keys(vinculos).length) { toast('Escolha ao menos um atendente.'); return; }
+        const usados = incluidas().filter(l => vinculos[l.nome]);
+        if (!usados.length) { toast('Nenhum registro a partir do dia escolhido.'); return; }
+        try { localStorage.setItem('suporte-league:ixc-desde', desde.value); } catch (e) { /* ok */ }
+        btn.disabled = true;
+        try {
+          const o = await api('POST', '/admin/ixc/importar', { linhas: usados, vinculos });
+          msg.replaceChildren(h('div', { class: 'aviso' }, h('b', {}, 'Importação concluída. '), `${o.guardados} registro(s) de dia por pessoa em ${o.dias} dia(s), ${o.pessoas} pessoa(s). ${o.recalculados} lançamento(s) já existentes foram atualizados (FCR, registros e pontos). Os demais dias ficam guardados e preenchem o formulário quando você lançar o dia.`, o.erros.length ? h('div', { class: 'err' }, o.erros.join(' · ')) : ''));
+          toast('Base do IXC importada.');
+        } catch (e) { msg.replaceChildren(h('p', { class: 'err' }, e.message)); }
+        btn.disabled = false;
+      };
+      const btn = h('button', { class: 'btn primary', type: 'button', onclick: importar }, 'Importar para os atendentes escolhidos');
+      const resumo = h('p', { class: 'muted', style: 'margin:6px 0 0' });
+      const atualiza = () => {
+        for (const n of nomes) { const t = tot(n); celulas[n][0].textContent = t.t; celulas[n][1].textContent = t.t - t.o; celulas[n][2].textContent = t.t ? nf(t.o / t.t * 100, 1) + '%' : '–'; }
+        const inc = incluidas(), dias = new Set(inc.map(l => l.data)).size, ant = datas.filter(d => d < desde.value).length;
+        const reg = inc.reduce((a, l) => a + l.total, 0), os = inc.reduce((a, l) => a + l.total - l.semOs, 0);
+        resumo.textContent = `Total: ${reg} registros, ${os} viraram OS. Entram ${dias} dia(s)${desde.value ? ` (de ${dataBR(desde.value)} em diante)` : ''}${ant ? `; ${ant} dia(s) anteriores ficam de fora` : ''}.`;
+      };
+      desde.addEventListener('change', atualiza);
+      area.replaceChildren(
+        h('p', { class: 'muted' }, `${r.total} registros de ${dataBR(datas[0])} a ${dataBR(datas[datas.length - 1])} · ${nomes.length} colaboradores${r.semColaborador ? ` · ${r.semColaborador} registro(s) sem colaborador (ignorados)` : ''}. Confira quem é quem; o vínculo fica salvo para as próximas importações.`),
+        h('label', { class: 'f', style: 'max-width:230px;margin:0' }, 'Importar a partir do dia', desde), resumo,
+        h('table', { class: 'tbl-esq', style: 'margin-top:10px' }, h('thead', {}, h('tr', {}, h('th', {}, 'Colaborador no IXC'), h('th', {}, 'Registros'), h('th', {}, 'Viraram OS'), h('th', {}, 'FCR'), h('th', {}, 'Atendente'))), h('tbody', {}, linhas)),
+        h('div', { class: 'row end', style: 'margin-top:12px' }, btn));
+      atualiza();
+    }
+
+    root.replaceChildren(
+      h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Importar a base do IXC')),
+      h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Escolha o CSV exportado do IXC. O sistema conta, por colaborador e por dia, os registros feitos e o FCR, calculado assim: FCR = (registros − OS) ÷ registros × 100, ou seja, a porcentagem dos registros que não viraram OS. O arquivo é lido no seu navegador; só os totais são enviados. Nada é apagado.'),
+      arq, h('div', { style: 'margin-top:12px' }, msg), area);
+  }
+
   /* ----- aba 1: lançamento ----- */
   async function abaLancamento(root) {
     const L = { data: hoje(), atendentes: [], lanc: new Map(), config: null, sel: null };
@@ -218,6 +289,7 @@
       L.atendentes = a.atendentes.filter(x => x.ativo);
       L.config = d.config;
       L.lanc = new Map(d.lancamentos.map(l => [l.userId, l]));
+      L.ixc = new Map((d.ixc || []).map(x => [x.userId, x]));   // base do IXC importada: preenche FCR e registros
       if (!L.sel || !L.atendentes.some(x => x.id === L.sel)) L.sel = (L.atendentes.find(x => !L.lanc.has(x.id)) || L.atendentes[0] || {}).id || null;
     }
 
@@ -260,7 +332,7 @@
       const reg = L.lanc.get(u.id);
       const campo = (id, rotulo, attrs) => { el[id] = h('input', { type: 'number', inputmode: 'decimal', oninput: previa, ...attrs }); return h('label', { class: 'f' }, rotulo, el[id]); };
       el.form.replaceChildren(
-        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.exibicao !== u.nome ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'))),
+        h('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(u, 40), h('div', {}, h('b', {}, u.exibicao), u.exibicao !== u.nome ? h('span', { class: 'muted' }, ' · ' + u.nome) : '', h('div', { class: 'muted' }, reg ? 'Já lançado — salvar substitui o lançamento.' : 'Sem lançamento nesta data.'), !reg && L.ixc.has(u.id) ? h('div', { class: 'good', style: 'font-size:12px' }, '✓ FCR e registros preenchidos pela base do IXC importada') : '')),
         h('div', { class: 'sec' }, 'TMA (tempo médio de atendimento)'),
         h('div', { class: 'mmss' }, (el.min = h('input', { type: 'number', min: '0', inputmode: 'numeric', 'aria-label': 'Minutos', oninput: previa })), h('span', { class: 'muted' }, 'min'),
           (el.seg = h('input', { type: 'number', min: '0', max: '59', inputmode: 'numeric', 'aria-label': 'Segundos', oninput: previa })), h('span', { class: 'muted' }, 'seg')),
@@ -268,6 +340,7 @@
         h('div', { class: 'notas' }, [5, 4, 3, 2, 1].map(k => campo('n' + k, 'Nota ' + k, { min: '0', step: '1' }))),
         h('div', { class: 'sec' }, 'FCR'),
         h('div', { class: 'grid2' }, campo('fcr', 'FCR (%)', { min: '0', max: '100', step: 'any' })),
+        (el.osInfo = h('div', { class: 'aviso', style: 'margin-top:8px' })),
         h('div', { class: 'sec' }, 'Qualidade de registro (OPA × IXC)'),
         h('div', { class: 'grid2' }, campo('atend', 'Volume atendido no OPA', { min: '1', step: '1' }), campo('registros', 'Registros feitos no IXC', { min: '0', step: '1' })),
         (el.previa = h('div', { class: 'prev' })),
@@ -279,6 +352,10 @@
         for (const k of [1, 2, 3, 4, 5]) el['n' + k].value = reg.notas[k];
         el.fcr.value = reg.fcr; el.atend.value = reg.atend; el.registros.value = reg.registros != null ? reg.registros : '';
       }
+      else if (L.ixc.has(u.id)) { const x = L.ixc.get(u.id); el.fcr.value = x.fcr; el.registros.value = x.registros; }
+      const base = L.ixc.get(u.id) || (reg && reg.os != null ? { registros: reg.registros, semOs: reg.registros - reg.os } : null);
+      if (base) el.osInfo.replaceChildren(h('b', {}, `${base.registros - base.semOs} de ${base.registros} registros viraram OS. `), `FCR = (registros − OS) ÷ registros × 100 = (${base.registros} − ${base.registros - base.semOs}) ÷ ${base.registros} × 100 = ${nf(base.semOs / base.registros * 100, 1)}%`);
+      else el.osInfo.hidden = true;
       previa();
     }
 
