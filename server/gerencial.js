@@ -52,6 +52,7 @@ async function painelGerencial(store, mes) {
       pontos: p.total, base: p.base, sequencia: p.sequencia, bonus: p.bonus, missao: p.missao, melhorSequencia: p.seq.melhor,
       nivel: { nome: nivelDe(p.total).atual.nome, cor: nivelDe(p.total).atual.cor },
       ultimoLancamento: es.length ? es[es.length - 1].data : null,
+      porDia: es.map(e => ({ data: e.data, atend: e.atend, registros: e.registros != null ? e.registros : null, os: e.os != null ? e.os : null, fcr: e.fcr, tma: e.tmaSeg, csat: e.csatMedia, avaliacoes: S5.reduce((s, k) => s + (e.notas[k] || 0), 0), pontos: e.total })),
       mediaPontosDia: es.length ? r1(es.reduce((s, e) => s + e.total, 0) / es.length) : null,
       ...ag
     };

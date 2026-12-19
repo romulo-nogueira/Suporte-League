@@ -60,7 +60,7 @@
     return '\ufeff' + linhas.map(l => l.map(esc).join(';')).join('\r\n');
   }
 
-  async function visaoGeral(root) {
+  async function visaoGeral(root, abrirFicha) {
     const { h, toast } = window.UI;
     const g = await carregar(), t = g.time;
     let ordem = { k: 'pontos', asc: false };
@@ -72,7 +72,7 @@
       const th = COLS.map(c => h('th', { style: 'cursor:pointer;white-space:nowrap', title: 'Ordenar', onclick: () => { ordem = { k: c[0], asc: ordem.k === c[0] ? !ordem.asc : false }; desenha(); } }, c[1] + (ordem.k === c[0] ? (ordem.asc ? ' ▲' : ' ▼') : '')));
       const cel = (c, p) => h('td', { class: ['qual', 'csat', 'fcr', 'tma'].includes(c[0]) ? corIndicador(c[0], p[c[0]]) : '', style: c[0] === 'apelido' || c[0] === 'nome' ? 'text-align:left;white-space:nowrap' : 'white-space:nowrap' }, c[2](p));
       const total = COLS.map(c => h('td', { style: 'font-weight:700;white-space:nowrap;' + (c[0] === 'apelido' ? 'text-align:left' : '') }, { apelido: 'TIME', dias: t.dias, atend: t.atend, registros: t.registros ?? '–', os: t.os ?? '–', qual: fmt(t.qual, 1), csat: fmt(t.csat, 2), avaliacoes: t.avaliacoes, fcr: fmt(t.fcr, 1), tma: mmss(t.tma), pontos: fmt(t.pontosTotais, 1), bonus: fmt(t.bonus, 1) }[c[0]] ?? ''));
-      tabela.replaceChildren(h('table', { class: 'tbl-esq', style: 'min-width:1100px' }, h('thead', {}, h('tr', {}, th)), h('tbody', {}, lista.map(p => h('tr', { style: p.lancamentos ? '' : 'opacity:.6' }, COLS.map(c => cel(c, p)))), h('tr', { style: 'border-top:2px solid var(--line)' }, total))));
+      tabela.replaceChildren(h('table', { class: 'tbl-esq', style: 'min-width:1100px' }, h('thead', {}, h('tr', {}, th)), h('tbody', {}, lista.map(p => h('tr', { style: (p.lancamentos ? '' : 'opacity:.6;') + (abrirFicha ? 'cursor:pointer' : ''), title: abrirFicha ? 'Abrir a ficha de ' + p.apelido : '', onclick: abrirFicha ? () => abrirFicha(p.id) : null }, COLS.map(c => cel(c, p)))), h('tr', { style: 'border-top:2px solid var(--line)' }, total))));
     }
     desenha();
     const baixar = () => {
@@ -82,7 +82,7 @@
     };
     root.replaceChildren(
       h('div', { class: 'row', style: 'justify-content:space-between;align-items:end;margin-bottom:10px;flex-wrap:wrap;gap:10px' }, seletor(() => visaoGeral(root).catch(e => root.replaceChildren(h('p', { class: 'err' }, e.message)))), h('button', { class: 'btn', type: 'button', onclick: baixar }, '⬇ Baixar planilha (CSV)')),
-      h('p', { class: 'muted', style: 'margin:0 0 8px' }, `${mesBR(g.mes)} · ${t.comLancamento} de ${t.atendentes} atendentes com lançamento · clique no título da coluna para ordenar. Verde/vermelho: dentro/fora da meta. Os nomes reais só aparecem para a supervisão.`),
+      h('p', { class: 'muted', style: 'margin:0 0 8px' }, `${mesBR(g.mes)} · ${t.comLancamento} de ${t.atendentes} atendentes com lançamento · clique no título da coluna para ordenar e na linha de uma pessoa para abrir a ficha dela. Verde/vermelho: dentro/fora da meta. Os nomes reais só aparecem para a supervisão.`),
       tabela,
       t.semLancamento.length ? h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Sem lançamento no mês: ' + t.semLancamento.join(', ') + '.') : '');
   }
@@ -174,5 +174,50 @@
         t.semLancamento.length ? cartao('Sem lançamento no mês', h('p', { style: 'margin:0' }, t.semLancamento.join(', '))) : ''));
   }
 
-  window.Gerencial = { visaoGeral, dashboard };
+  /* ---------- Ficha individual: o painel de cada atendente, visto pela supervisão ---------- */
+  let fichaId = null;
+  async function ficha(root, escolher) {
+    const { h, avatar } = window.UI;
+    const g = await carregar(), t = g.time;
+    if (escolher) fichaId = escolher;
+    const lista = g.pessoas;
+    let p = lista.find(x => x.id === fichaId) || lista[0];
+    if (!p) { root.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo.')); return; }
+    fichaId = p.id;
+    const refaz = () => ficha(root).catch(e => root.replaceChildren(h('p', { class: 'err' }, e.message)));
+    const seletor2 = h('select', { 'aria-label': 'Atendente', onchange: () => { fichaId = seletor2.value; refaz(); } }, lista.map(x => h('option', { value: x.id, selected: x.id === p.id }, `${x.apelido} · ${x.nome}`)));
+    const cor = (k, v) => { const m = g.metas[k]; if (v == null || !m) return ''; return (k === 'tma' ? v <= m.meta : v >= m.meta) ? 'good' : 'bad'; };
+    const selo = (k, v) => { const m = g.metas[k]; if (v == null || !m) return ''; const ok = k === 'tma' ? v <= m.meta : v >= m.meta; return h('span', { class: ok ? 'tag ok' : 'tag off' }, ok ? 'Na meta ou acima' : 'Abaixo da meta'); };
+    const kpi = (titulo, valor, linhas, k, v) => h('div', { class: 'card kpi' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, titulo), k ? selo(k, v) : ''), h('div', { class: 'big ' + (k ? cor(k, v) : '') }, valor), linhas.map(l => h('div', { class: 'muted', style: 'font-size:12.5px' }, l)));
+    const metaTxt = (k, f) => g.metas[k] ? 'Meta ' + f(g.metas[k].meta) : '';
+    const osTxt = p.os != null && p.osRegistros > 0 ? `Mês: ${p.os} OS em ${p.osRegistros} registros` : 'OS: importe a base do IXC';
+    const D = p.porDia;
+    const somaReg = D.reduce((s, d) => s + (d.registros || 0), 0), somaOs = D.reduce((s, d) => s + (d.os || 0), 0);
+    const fcrConta = d => d.registros && d.os != null ? `(${d.registros} − ${d.os}) ÷ ${d.registros}` : '';
+    const n = p.notas, maxN = Math.max(...[1, 2, 3, 4, 5].map(k => n[k]), 1);
+    const coresNota = { 5: 'var(--good)', 4: '#7BC47F', 3: 'var(--warn)', 2: '#E58A3D', 1: 'var(--bad)' };
+    const serie = D.map(d => ({ data: d.data, pontos: d.pontos, qual: d.registros != null && d.atend ? Math.round(d.registros / d.atend * 1000) / 10 : null, fcr: d.fcr, csat: d.csat }));
+    const tabela = h('div', { style: 'overflow:auto;max-height:46vh' }, h('table', { class: 'tbl-esq', style: 'min-width:820px' },
+      h('thead', {}, h('tr', {}, ['Dia', 'Volume OPA', 'Registros IXC', 'Viraram OS', 'FCR', 'Como o FCR foi calculado', 'CSAT', 'Avaliações', 'TMA', 'Pontos do dia'].map(x => h('th', { style: 'white-space:nowrap' }, x)))),
+      h('tbody', {}, D.length ? D.map(d => h('tr', {}, h('td', { style: 'text-align:left' }, dm(d.data)), h('td', {}, d.atend), h('td', {}, d.registros ?? '–'), h('td', {}, d.os ?? '–'), h('td', { class: cor('fcr', d.fcr) }, fmt(d.fcr, 1) + '%'), h('td', { class: 'muted', style: 'white-space:nowrap' }, fcrConta(d) ? fcrConta(d) + ' × 100' : 'digitado à mão'), h('td', { class: cor('csat', d.csat) }, fmt(d.csat, 2)), h('td', {}, d.avaliacoes), h('td', { class: cor('tma', d.tma) }, mmss(d.tma)), h('td', {}, fmt(d.pontos, 1))))
+        : h('tr', {}, h('td', { colspan: 10, class: 'muted', style: 'text-align:left' }, 'Sem lançamentos neste mês.')),
+        D.length ? h('tr', { style: 'border-top:2px solid var(--line);font-weight:700' }, h('td', { style: 'text-align:left' }, 'Mês'), h('td', {}, p.atend), h('td', {}, p.registros ?? '–'), h('td', {}, p.os ?? '–'), h('td', {}, fmt(p.fcr, 1) + '%'), h('td', { class: 'muted' }, somaOs || p.os != null ? `${somaReg} registros, ${somaOs} OS` : ''), h('td', {}, fmt(p.csat, 2)), h('td', {}, p.avaliacoes), h('td', {}, mmss(p.tma)), h('td', {}, fmt(D.reduce((s, d) => s + d.pontos, 0), 1))) : '')));
+    root.replaceChildren(
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:end;margin-bottom:12px;flex-wrap:wrap;gap:10px' },
+        h('div', { class: 'row' }, avatar({ nome: p.apelido, avatar: p.avatar }, 48), h('div', {}, h('b', { style: 'font-size:17px' }, p.apelido), h('span', { class: 'muted' }, ' · ' + p.nome), h('div', { class: 'muted' }, `${mesBR(g.mes)} · ${p.nivel.nome} · ${p.pos ? p.pos + 'º de ' + t.comLancamento : 'sem lançamentos'}`))),
+        h('div', { class: 'row', style: 'align-items:end;gap:10px;flex-wrap:wrap' }, h('label', { class: 'f', style: 'margin:0;min-width:240px' }, 'Atendente', seletor2), seletor(refaz))),
+      !p.lancamentos ? h('div', { class: 'aviso' }, 'Esta pessoa ainda não tem lançamentos em ' + mesBR(g.mes) + '.') : '',
+      h('div', { class: 'kpis' },
+        kpi('Pontos do mês', fmt(p.pontos, 1), [`dias ${fmt(p.base, 1)} + sequência ${fmt(p.sequencia, 1)} + bônus ${fmt(p.bonus, 1)} + missões ${fmt(p.missao, 1)}`, `${p.dias} dia(s) · média ${fmt(p.mediaPontosDia, 1)} por dia`]),
+        kpi('CSAT', fmt(p.csat, 2), [metaTxt('csat', v => fmt(v, 1)), `${p.avaliacoes} avaliações` + (p.diasSemCsat ? ` · ${p.diasSemCsat} dia(s) sem avaliação` : '')], 'csat', p.csat),
+        kpi('FCR', fmt(p.fcr, 1) + '%', [metaTxt('fcr', v => fmt(v, 0) + '%'), osTxt, 'FCR = (registros − OS) ÷ registros'], 'fcr', p.fcr),
+        kpi('Qualidade de registro', fmt(p.qual, 1) + '%', [metaTxt('qual', v => fmt(v, 0) + '%'), `${p.registros ?? '–'} registros no IXC ÷ ${p.atend} no OPA`], 'qual', p.qual),
+        kpi('TMA', mmss(p.tma), [metaTxt('tma', mmss) + ' · menor é melhor'], 'tma', p.tma)),
+      h('div', { class: 'sec' }, 'Dia a dia'), tabela,
+      h('div', { class: 'grid-dash' },
+        h('div', { class: 'card' }, h('b', {}, 'Pontos por dia'), h('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 6px' }, 'Linha tracejada: 100 pontos = na meta'), linha(serie, 'pontos', 100, v => fmt(v, 0), 'var(--accent)')),
+        h('div', { class: 'card' }, h('b', {}, 'Avaliações de CSAT no mês'), h('div', { class: 'barras' }, [5, 4, 3, 2, 1].map(k => h('div', { class: 'barra' }, h('span', { class: 'rot' }, k + ' ★'), h('span', { class: 'trilho' }, h('span', { class: 'fill', style: `width:${n[k] / maxN * 100}%;background:${coresNota[k]}` })), h('span', { class: 'qtd' }, `${n[k]} · ${p.avaliacoes ? fmt(n[k] / p.avaliacoes * 100, 0) : 0}%`)))))));
+  }
+
+  window.Gerencial = { visaoGeral, dashboard, ficha };
 })();
