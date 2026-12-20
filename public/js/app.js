@@ -404,7 +404,7 @@
       const feitos = L.atendentes.filter(a => L.lanc.has(a.id)).length;
       el.resumo.textContent = `${feitos} de ${L.atendentes.length} lançados`;
       el.lista.replaceChildren(...L.atendentes.map(a => h('button', { type: 'button', 'aria-current': String(a.id === L.sel), onclick: () => { L.sel = a.id; desenhaLista(); desenhaForm(); } },
-        avatar(a, 30), h('span', { class: 'nm' }, a.exibicao, a.exibicao !== a.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em;font-weight:400' }, a.nome) : ''), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
+        avatar(a, 26), h('span', { class: 'nm', title: a.nome }, a.exibicao), h('span', { class: 'tag' + (L.lanc.has(a.id) ? ' ok' : '') }, L.lanc.has(a.id) ? '✓ ' + nf(L.lanc.get(a.id).total) : 'falta'))));
       if (!L.atendentes.length) el.lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhum atendente ativo. Cadastre na aba “Atendentes”.'));
     }
 
@@ -486,9 +486,9 @@
     }
 
     el.data = h('input', { type: 'date', value: L.data, max: '2100-01-01', onchange: async () => { if (!el.data.value) return; L.data = el.data.value; await carregar(); desenhaLista(); desenhaForm(); } });
-    el.resumo = h('span', { class: 'muted' }); el.lista = h('div', { class: 'lista' }); el.form = h('div');
+    el.resumo = h('span', { class: 'muted' }); el.lista = h('div', { class: 'lista dupla' }); el.form = h('div');
     await carregar();
-    root.replaceChildren(h('div', { class: 'split' },
+    root.replaceChildren(h('div', { class: 'split split-lanc' },
       h('div', {}, h('label', { class: 'f' }, 'Data', el.data), h('div', { style: 'margin:10px 0 6px' }, el.resumo), el.lista), el.form));
     desenhaLista(); desenhaForm();
   }

@@ -71,7 +71,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 
 .split { display: grid; grid-template-columns: 250px 1fr; gap: 18px; }
 @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
-.lista { display: grid; gap: 4px; align-content: start; max-height: 52vh; overflow: auto; }
+.lista { display: grid; gap: 4px; align-content: start; }   /* sem rolagem própria: quem rola é a janela toda */
 .lista button { display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid transparent; background: none; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
 .lista button:hover { background: var(--soft); }
 .lista button[aria-current=true] { background: var(--info-bg); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -531,3 +531,10 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
   .m-lateral button[aria-selected=true] { border-bottom-color: var(--accent); }
   .modal.lat > .m-body { flex: 1 1 auto; min-height: 0; }
 }
+
+/* lançamento: lista dos atendentes em duas colunas, para caber sem rolagem */
+.split.split-lanc { grid-template-columns: 340px minmax(0, 1fr); }
+.lista.dupla { grid-template-columns: 1fr 1fr; gap: 4px; }
+.lista.dupla button { padding: 5px 6px; gap: 6px; min-width: 0; }
+.lista.dupla .tag { font-size: 11px; padding: 1px 6px; flex: none; }
+@media (max-width: 760px) { .split.split-lanc { grid-template-columns: 1fr; } }
