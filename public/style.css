@@ -532,9 +532,37 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
   .modal.lat > .m-body { flex: 1 1 auto; min-height: 0; }
 }
 
-/* lançamento: lista dos atendentes em duas colunas, para caber sem rolagem */
-.split.split-lanc { grid-template-columns: 340px minmax(0, 1fr); }
-.lista.dupla { grid-template-columns: 1fr 1fr; gap: 4px; }
-.lista.dupla button { padding: 5px 6px; gap: 6px; min-width: 0; }
-.lista.dupla .tag { font-size: 11px; padding: 1px 6px; flex: none; }
-@media (max-width: 760px) { .split.split-lanc { grid-template-columns: 1fr; } }
+/* painel do administrador: padrão compacto em todas as abas (fonte e espaçamento menores, listas em coluna única) para caber numa página só */
+.modal.lat { font-size: 13px; }
+.modal.lat .m-body { padding: 12px 16px 14px; }
+.modal.lat .m-head { padding: 10px 18px 8px; }
+.modal.lat .m-head h2 { font-size: 16px; }
+.modal.lat .m-lateral { padding: 8px; gap: 1px; }
+.modal.lat .m-lateral button { padding: 7px 10px; font-size: 13px; }
+.modal.lat .split { grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
+.modal.lat .lista { gap: 1px; }
+.modal.lat .lista .av, .modal.lat td .av { --s: 22px !important; font-size: 9px; }
+.modal.lat .lista button { padding: 2px 6px; gap: 7px; border-radius: 6px; font-size: 12.5px; }
+.modal.lat .lista button .nm { display: flex; align-items: baseline; gap: 6px; }
+.modal.lat .lista .nm > .muted { display: inline !important; font-size: .85em !important; overflow: hidden; text-overflow: ellipsis; }
+.modal.lat .lista .tag { font-size: 10.5px; padding: 1px 6px; }
+.modal.lat .sec { margin: 10px 0 6px; font-size: 11px; }
+.modal.lat .card { padding: 10px 12px; border-radius: 10px; }
+.modal.lat .kpis { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.modal.lat .kpi .big { font-size: 22px; }
+.modal.lat .f { gap: 3px; font-size: 12px; }
+.modal.lat input[type=text], .modal.lat input[type=password], .modal.lat input[type=number], .modal.lat input[type=date], .modal.lat input[type=month], .modal.lat select { padding: 5px 8px; font-size: 13px; }
+.modal.lat .btn { padding: 5px 11px; font-size: 13px; }
+.modal.lat .grid2 { gap: 8px; }
+.modal.lat .notas { gap: 6px; }
+.modal.lat th, .modal.lat td { padding: 3px 6px; font-size: 12.5px; }
+.modal.lat h3 { font-size: 14px; margin-bottom: 8px; }
+.modal.lat p { margin: 4px 0; }
+.modal.lat .kpi { gap: 1px; }
+.modal.lat .kpi > div:last-child { font-size: 11px !important; }
+.modal.lat .row { gap: 8px; }
+.modal.lat .aviso, .modal.lat .prev { padding: 6px 10px; }
+.modal.lat .tbl-wrap { overflow: visible; }
+@media (max-width: 760px) { .modal.lat .split { grid-template-columns: 1fr; } }
+.overlay:has(> .modal.lat) { padding: 6px; }
+.modal.lat { height: calc(100dvh - 12px); }
