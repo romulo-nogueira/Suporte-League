@@ -11,7 +11,7 @@
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const mesNome = m => MESES[Number(m.slice(5, 7)) - 1] + '/' + m.slice(0, 4);
   const nf = (v, d = 1) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const MEDALHA = { 1: '🥇', 2: '🥈', 3: '🥉' }, ORD = { 1: '1º lugar', 2: '2º lugar', 3: '3º lugar' };
+  const medalha = pos => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[pos] || '🏅'), ord = pos => pos + 'º lugar';
 
   /** Contagem regressiva da temporada: selo + barra do mês. */
   function prazo(p) {
@@ -21,11 +21,11 @@
   }
 
   /** Um prêmio: ícone saltitante, nome, descrição e quem está levando hoje. */
-  function premio(i, quem, avatar, destaque) {   // quem = null: não mostra quem está levando (área do atendente)
-    const lideres = quem || [];
-    return h('div', { class: 'prem-item prem-' + i.pos + (destaque ? ' meu' : '') },
+  function premio(i, avatar, destaque) {   // sem i.quem (área do atendente): não mostra quem está levando
+    const quem = i.quem, lideres = quem || [];
+    return h('div', { class: 'prem-item prem-' + Math.min(i.pos, 4) + (destaque ? ' meu' : '') },
       h('div', { class: 'prem-ico', 'aria-hidden': 'true' }, i.icone),
-      h('div', { class: 'prem-lugar' }, MEDALHA[i.pos] + ' ' + ORD[i.pos]),
+      h('div', { class: 'prem-lugar' }, medalha(i.pos) + ' ' + ord(i.pos)),
       h('div', { class: 'prem-nome' }, i.titulo || 'Prêmio a definir'),
       i.descricao ? h('div', { class: 'prem-desc' }, i.descricao) : '',
       quem ? h('div', { class: 'prem-quem' }, lideres.length
@@ -37,31 +37,33 @@
     if (!lista || !lista.length) return '';
     return h('div', { class: 'prem-hall' }, h('div', { class: 'prem-hall-t' }, '🏛️ Hall da fama'),
       h('div', { class: 'prem-hall-l' }, lista.map(m => h('div', { class: 'prem-hall-m' }, h('b', {}, mesNome(m.mes)),
-        m.vencedores.map(v => h('div', { class: 'prem-hall-v' }, h('span', { 'aria-hidden': 'true' }, MEDALHA[v.pos]), v.pos === 1 ? avatar(v, 22) : '', h('span', {}, v.nome)))))));
+        m.vencedores.map(v => h('div', { class: 'prem-hall-v' }, h('span', { 'aria-hidden': 'true' }, medalha(v.pos)), v.pos === 1 ? avatar(v, 22) : '', h('span', {}, v.nome)))))));
   }
 
-  /** Mensagem pessoal (área do atendente): onde a pessoa está e quanto falta. */
+  /** Mensagem pessoal (área do atendente): onde a pessoa está, o que levaria e quanto falta. */
   function voce(p) {
-    const v = p.voce; if (!v) return '';
-    const i = p.itens.find(x => x.pos === Math.min(v.pos, 3));
-    if (p.encerrada) return v.noPodio ? h('div', { class: 'prem-voce ok' }, `🎉 Você fechou a temporada em ${v.pos}º lugar${i && i.titulo ? ': ' + i.icone + ' ' + i.titulo : ''}!`) : h('div', { class: 'prem-voce' }, `Você fechou em ${v.pos}º lugar. Na próxima temporada tem mais!`);
+    const v = p.voce; if (!v || !p.itens.length) return '';
+    const txt = i => (i.icone + ' ' + (i.titulo || 'o prêmio'));
+    if (p.encerrada) return v.premiado ? h('div', { class: 'prem-voce ok' }, `🎉 Você fechou a temporada em ${v.pos}º lugar e levou ${txt(v.premio)}!`) : h('div', { class: 'prem-voce' }, `Você fechou em ${v.pos}º lugar. Na próxima temporada tem mais!`);
     if (!v.pontos) return h('div', { class: 'prem-voce' }, '🚀 Lance o seu primeiro dia para entrar na disputa pelos prêmios!');
-    if (v.noPodio) return h('div', { class: 'prem-voce ok' }, `🎉 Você está no pódio, em ${v.pos}º lugar! Se a temporada acabasse agora, você levava ${i && i.titulo ? i.icone + ' ' + i.titulo : 'o prêmio'}.`,
+    if (v.premiado) return h('div', { class: 'prem-voce ok' }, `🎉 Você está em ${v.pos}º lugar! Se a temporada acabasse agora, você levava ${txt(v.premio)}.`,
       v.proximoPos ? h('div', { class: 'muted' }, `Faltam ${nf(v.faltamProximo)} pts para chegar ao ${v.proximoPos}º lugar.`) : h('div', { class: 'muted' }, 'Você lidera! Segure a ponta até o fim do mês. 👑'));
-    const alvo = v.pos > 0 ? v.faltamPodio : 0, total = v.pontos + alvo, pct = total ? Math.min(100, Math.round(v.pontos / total * 100)) : 0;
-    return h('div', { class: 'prem-voce' }, `Você está em ${v.pos}º lugar. Faltam `, h('b', {}, nf(alvo) + ' pts'), ' para entrar no pódio e disputar os prêmios! 💪',
+    if (!v.alvoPos) return h('div', { class: 'prem-voce' }, `Você está em ${v.pos}º lugar. Siga firme: a classificação muda a cada dia lançado! 💪`);
+    const total = v.pontos + v.faltamAlvo, pct = total ? Math.min(100, Math.round(v.pontos / total * 100)) : 0;
+    return h('div', { class: 'prem-voce' }, `Você está em ${v.pos}º lugar. Faltam `, h('b', {}, nf(v.faltamAlvo) + ' pts'), ` para chegar ao ${v.alvoPos}º lugar e disputar o prêmio! 💪`,
       h('span', { class: 'prem-barra', 'aria-hidden': 'true', style: 'margin-top:8px' }, h('i', { style: `width:${pct}%` })));
   }
 
   function cartao(p, o) {
     if (!p) return h('span');
-    const topo = o && o.top, avatar = (o && o.avatar) || (() => h('span'));
-    const minha = p.voce && p.voce.noPodio ? Math.min(p.voce.pos, 3) : 0;
+    if (p.definido && !p.itens.length) return h('span');   // premiação definida, mas todos os prêmios estão desativados neste mês: nada a mostrar
+    const avatar = (o && o.avatar) || (() => h('span'));
+    const minha = p.voce && p.voce.premiado ? p.voce.pos : 0;
     return h('div', { class: 'card premiacao' + (o && o.entra ? ' entra' : ''), style: o && o.entra ? '--e:' + o.entra : '' },
       h('h2', {}, '🎁 Premiação do mês'),
       prazo(p),
-      !p.definido ? h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Os prêmios ainda vão ser anunciados pela supervisão. Quem estiver no pódio no fim da temporada leva!') : '',
-      h('div', { class: 'prem-grid' }, p.itens.map(i => premio(i, topo ? topo.filter(x => x.pos === i.pos) : null, avatar, minha === i.pos))),
+      !p.definido ? h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Os prêmios ainda vão ser anunciados pela supervisão. Quem estiver no topo no fim da temporada leva!') : '',
+      p.itens.length ? h('div', { class: 'prem-grid' }, p.itens.map(i => premio(i, avatar, minha === i.pos))) : '',
       voce(p), hall(p.hall, avatar));
   }
   window.Premiacao = { cartao };

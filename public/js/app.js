@@ -280,34 +280,50 @@
       arq, h('div', { style: 'margin-top:12px' }, msg), area);
   }
 
-  /* ----- premiação do mês: o que cada colocação do pódio ganha ----- */
+  /* ----- premiação do mês: prêmios por colocação (até 10), cada um com chave de ativação ----- */
   async function abaPremios(root) {
-    let mes = hoje().slice(0, 7);
-    async function desenha() {
-      const d = await api('GET', '/admin/premios?mes=' + mes);
-      const campos = d.itens.map(i => ({ pos: i.pos, icone: i.icone, titulo: h('input', { type: 'text', maxlength: '40', value: i.titulo, placeholder: 'Ex.: Vale-presente de R$ 100' }), descricao: h('input', { type: 'text', maxlength: '120', value: i.descricao, placeholder: 'Ex.: Para usar onde quiser' }), botoes: null }));
+    let mes = hoje().slice(0, 7), itens = [], info = null;
+    async function carregar() {
+      info = await api('GET', '/admin/premios?mes=' + mes);
+      // sem nada definido ainda: sugere os três primeiros lugares, todos ativos
+      itens = (info.definido ? info.itens : [1, 2, 3].map(pos => ({ pos, icone: info.icones[0], titulo: '', descricao: '', ativo: true }))).map(i => ({ ...i }));
+    }
+    const proxima = () => { for (let p = 1; p <= info.max; p++) if (!itens.some(i => i.pos === p)) return p; return 0; };
+    function desenha() {
+      itens.sort((x, y) => x.pos - y.pos);
       const msg = h('p', { class: 'err', role: 'alert' });
-      const nomes = { 1: '🥇 1º lugar', 2: '🥈 2º lugar', 3: '🥉 3º lugar' };
-      const cartoes = campos.map(c => {
-        const ico = h('span', { style: 'font-size:34px' }, c.icone);
-        const grade = h('div', { class: 'emojis' }, d.icones.map(e => h('button', { type: 'button', class: 'bn', 'aria-pressed': String(c.icone === e), 'aria-label': 'Ícone ' + e, style: 'font-size:20px', onclick: () => { c.icone = e; ico.textContent = e; grade.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === e))); } }, e)));
-        return h('div', { class: 'card', style: 'padding:14px' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, nomes[c.pos]), ico),
-          h('label', { class: 'f' }, 'Nome do prêmio', c.titulo), h('label', { class: 'f' }, 'Descrição (opcional)', c.descricao), h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, 'Ícone'), grade);
+      const cartoes = itens.map(i => {
+        const ico = h('span', { style: 'font-size:34px' }, i.icone);
+        const grade = h('div', { class: 'emojis' }, info.icones.map(e => h('button', { type: 'button', class: 'bn', 'aria-pressed': String(i.icone === e), 'aria-label': 'Ícone ' + e, style: 'font-size:20px', onclick: () => { i.icone = e; ico.textContent = e; grade.querySelectorAll('button').forEach(bt => bt.setAttribute('aria-pressed', String(bt.textContent === e))); } }, e)));
+        const sel = h('select', { 'aria-label': 'Colocação', onchange: () => { i.pos = Number(sel.value); desenha(); } },
+          Array.from({ length: info.max }, (_, k) => k + 1).map(p => h('option', { value: p, selected: p === i.pos, disabled: p !== i.pos && itens.some(x => x.pos === p) }, p + 'º lugar')));
+        const chave = h('input', { type: 'checkbox', role: 'switch', checked: i.ativo, 'aria-label': 'Prêmio ativo', onchange: () => { i.ativo = chave.checked; desenha(); } });
+        const titulo = h('input', { type: 'text', maxlength: '40', value: i.titulo, placeholder: 'Ex.: Vale-presente de R$ 100', oninput: () => { i.titulo = titulo.value; } });
+        const desc = h('input', { type: 'text', maxlength: '120', value: i.descricao, placeholder: 'Ex.: Para usar onde quiser', oninput: () => { i.descricao = desc.value; } });
+        return h('div', { class: 'card prem-adm' + (i.ativo ? '' : ' off'), style: 'padding:14px' },
+          h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' },
+            h('div', { class: 'row', style: 'gap:10px' }, sel, h('label', { class: 'sw', title: i.ativo ? 'Ativo: aparece para o time' : 'Desativado: o time não vê este prêmio' }, chave, h('span'), h('b', {}, i.ativo ? 'Ativo' : 'Desativado'))),
+            h('div', { class: 'row', style: 'gap:10px' }, ico, h('button', { class: 'btn danger', type: 'button', 'aria-label': 'Remover prêmio', onclick: () => { itens = itens.filter(x => x !== i); desenha(); } }, '🗑 Remover'))),
+          i.ativo ? '' : h('div', { class: 'muted', style: 'font-size:12px;margin:6px 0 0' }, 'Desativado: fica guardado aqui, mas não aparece no ranking nem na área dos atendentes.'),
+          h('label', { class: 'f' }, 'Nome do prêmio', titulo), h('label', { class: 'f' }, 'Descrição (opcional)', desc), h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, 'Ícone'), grade);
       });
+      const ativos = itens.filter(i => i.ativo).map(i => i.pos + 'º').join(', ');
       const salvar = async () => {
         msg.textContent = '';
-        try { await api('PUT', '/admin/premios', { mes, itens: campos.map(c => ({ pos: c.pos, icone: c.icone, titulo: c.titulo.value, descricao: c.descricao.value })) }); toast('Premiação salva.'); window.dispatchEvent(new Event('ranking:atualizar')); await desenha(); }
+        try { await api('PUT', '/admin/premios', { mes, itens: itens.map(i => ({ pos: i.pos, icone: i.icone, titulo: i.titulo, descricao: i.descricao, ativo: i.ativo })) }); toast('Premiação salva.'); window.dispatchEvent(new Event('ranking:atualizar')); await carregar(); desenha(); }
         catch (e) { msg.textContent = e.message; }
       };
-      const inp = h('input', { type: 'month', value: mes, 'aria-label': 'Mês', onchange: () => { if (inp.value) { mes = inp.value; desenha().catch(e => toast(e.message)); } } });
+      const inp = h('input', { type: 'month', value: mes, 'aria-label': 'Mês', onchange: async () => { if (inp.value) { mes = inp.value; try { await carregar(); desenha(); } catch (e) { toast(e.message); } } } });
+      const novo = h('button', { class: 'btn', type: 'button', disabled: !proxima(), onclick: () => { itens.push({ pos: proxima(), icone: info.icones[0], titulo: '', descricao: '', ativo: true }); desenha(); } }, '+ Adicionar prêmio');
       root.replaceChildren(
-        h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Premiação do pódio')),
-        h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Defina o que o 1º, o 2º e o 3º lugar ganham. Aparece no ranking (com contagem regressiva da temporada e hall da fama) e na área de cada atendente, que vê quanto falta para entrar no pódio. O que você salvar vale para este mês e para os seguintes, até você mudar.'),
-        h('div', { class: 'row', style: 'align-items:end;gap:12px;margin-bottom:12px;flex-wrap:wrap' }, h('label', { class: 'f', style: 'margin:0;max-width:190px' }, 'A partir de', inp), d.definido ? h('span', { class: 'muted' }, d.desde === mes ? 'Premiação definida para este mês.' : `Valendo a premiação de ${d.desde.split('-').reverse().join('/')}. Salvar cria uma nova a partir deste mês.`) : h('span', { class: 'muted' }, 'Ainda não há prêmios definidos.')),
-        h('div', { class: 'grid-dash', style: 'margin-top:0' }, cartoes), msg,
+        h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Premiação do mês')),
+        h('p', { class: 'muted', style: 'margin:0 0 10px' }, `Cadastre até ${info.max} prêmios, um por colocação, e use a chave para ativar ou desativar cada um. Só os ativos aparecem para o time, no ranking (com contagem regressiva e hall da fama) e na área de cada atendente. O que você salvar vale para este mês e para os seguintes, até você mudar.`),
+        h('div', { class: 'row', style: 'align-items:end;gap:12px;margin-bottom:12px;flex-wrap:wrap' }, h('label', { class: 'f', style: 'margin:0;max-width:190px' }, 'A partir de', inp), novo,
+          h('span', { class: 'muted' }, (info.definido ? (info.desde === mes ? 'Definida para este mês. ' : `Valendo a de ${info.desde.split('-').reverse().join('/')}; salvar cria uma nova a partir deste mês. `) : 'Ainda não há prêmios salvos. ') + (ativos ? `Ativos: ${ativos} lugar.` : 'Nenhum prêmio ativo.'))),
+        itens.length ? h('div', { class: 'grid-dash', style: 'margin-top:0' }, cartoes) : h('p', { class: 'muted' }, 'Nenhum prêmio cadastrado. Use “+ Adicionar prêmio”.'), msg,
         h('div', { class: 'row end', style: 'margin-top:12px' }, h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar premiação')));
     }
-    await desenha();
+    await carregar(); desenha();
   }
 
   /* ----- aba 1: lançamento ----- */

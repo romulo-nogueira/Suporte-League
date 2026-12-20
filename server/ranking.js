@@ -107,8 +107,10 @@ async function painelAtendente(store, userId, mes) {
     diasLancados: meus.length,
     premiacao: await (async () => {
       const p = await premiacao(store, mes), lista = [...pontos.values()].sort((x, y) => y - x), meu = pontos.get(userId) || 0, pos = posicao(pontos, userId);
-      const terceiro = lista[2] || 0, acima = lista.filter(v => v > meu).pop();
-      return { ...p, hall: p.hall, voce: { pos, pontos: meu, noPodio: meu > 0 && pos <= 3, faltamPodio: meu > 0 && pos <= 3 ? 0 : r1(Math.max(0, terceiro - meu)), proximoPos: pos > 1 && acima != null ? pos - 1 : null, faltamProximo: acima != null ? r1(acima - meu) : 0 } };
+      const meuPremio = meu > 0 ? p.itens.find(i => i.pos === pos) || null : null;
+      const alvo = meu > 0 && !meuPremio ? Math.max(0, ...p.itens.filter(i => i.pos < pos).map(i => i.pos)) : 0;   // o prêmio ativo mais próximo, acima de você
+      const acima = lista.filter(v => v > meu).pop();
+      return { ...p, voce: { pos, pontos: meu, premio: meuPremio, premiado: !!meuPremio, alvoPos: alvo || null, faltamAlvo: alvo ? r1(Math.max(0, (lista[alvo - 1] || 0) - meu)) : 0, proximoPos: pos > 1 && acima != null ? pos - 1 : null, faltamProximo: acima != null ? r1(acima - meu) : 0 } };
     })(),
     posicao: { geral: posicao(pontos, userId), de: ativos.length, notas5: posicao(cinco, userId), semDados: !meus.length },
     nivel: nivelDe(pontosMes),
@@ -122,8 +124,9 @@ async function painelAtendente(store, userId, mes) {
  *  da missão do time (só contagens); nunca indicadores, notas ou a parte de baixo da tabela. */
 /** Premiação do mês: prêmios de cada colocação, quanto falta para fechar a temporada e o hall da fama (pódios dos meses anteriores).
  *  Só traz apelidos e pontos, como o resto do ranking público. */
-async function premiacao(store, mes) {
-  const { definido, itens } = await store.premiosDoMes(mes);
+async function premiacao(store, mes, lideres) {
+  const { definido, itens: todos } = await store.premiosDoMes(mes);
+  const itens = todos.filter(i => i.ativo).map(i => ({ ...i, ...(lideres ? { quem: lideres(i.pos) } : {}) }));   // o time só vê os prêmios ativos
   const hojeStr = hoje(), atual = hojeStr.slice(0, 7);
   const [a, m] = mes.split('-').map(Number), diasMes = new Date(a, m, 0).getDate();
   let diasRestantes = 0, encerrada = mes < atual, pctMes = mes < atual ? 100 : 0;
@@ -176,7 +179,7 @@ async function painelRanking(store, mes, semPremiacao) {
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
   const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, ...(semPremiacao ? {} : { premiacao: await premiacao(store, mes) }), mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
+  return { mes, atualizadoEm: ultima || null, top, ...(semPremiacao ? {} : { premiacao: await premiacao(store, mes, pos => ordenado.filter(([, p]) => 1 + ordenado.filter(x => x[1] > p).length === pos).map(([id, p]) => pessoa(id, { pontos: p }))) }), mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };

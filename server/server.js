@@ -7,7 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { Store, ICONES_PREMIO, confereSenhaAsync, hoje } = require('./store.js');
+const { Store, ICONES_PREMIO, PREMIOS_MAX, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
 const { painelGerencial } = require('./gerencial.js');
 
@@ -288,7 +288,7 @@ async function api(req, res, url) {
     if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
     if (rota === 'GET /api/admin/premios') {
       const mes = validaMes(url);
-      return json(res, 200, { mes, ...(await store.premiosDoMes(mes)), icones: ICONES_PREMIO });
+      return json(res, 200, { mes, ...(await store.premiosDoMes(mes)), icones: ICONES_PREMIO, max: PREMIOS_MAX });
     }
     if (rota === 'PUT /api/admin/premios') {
       const b = await corpo(req);
