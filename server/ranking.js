@@ -49,6 +49,7 @@ async function muralPublico(store, hojeStr) {
 }
 
 async function painelAtendente(store, userId, mes) {
+  const ajusteNiveis = await store.ajusteNiveis(mes), niveisMes = await store.niveisDoMes(mes);
   const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id);
   const hojeStr = hoje();
   const configs = await store.listarConfigs();
@@ -98,7 +99,7 @@ async function painelAtendente(store, userId, mes) {
     sequencia: { atual: meu.seq.atual, melhor: meu.seq.melhor, bonusUltimoDia: diaUltimo ? diaUltimo.bonus : 0, ...SEQUENCIA },
     missao,
     bonusMes: bonusMes.filter(b => b.userId === userId).sort((x, y) => y.data.localeCompare(x.data)).map(b => ({ data: b.data, pontos: b.pontos, motivo: b.motivo, tipo: b.tipo })),
-    conquistas: conquistas(todasMinhas, todosBonus),
+    conquistas: conquistas(todasMinhas, todosBonus, await store.niveisPorMes()),
     mes,
     metas: cfg,
     ultimo: ultimo && { data: ultimo.data, total: ultimo.total, bonusSequencia: diaUltimo ? diaUltimo.bonus : 0, pontos: ultimo.pontos, trava: ultimo.trava, valores: { csat: ultimo.csatMedia, fcr: ultimo.fcr, tma: ultimo.tmaSeg, prod: ultimo.atend, qual: ultimo.registros != null && ultimo.atend > 0 ? Scoring.qualidade(ultimo.registros, ultimo.atend) : null, registros: ultimo.registros != null ? ultimo.registros : null, os: ultimo.os != null ? ultimo.os : null }, notas: ultimo.notas },
@@ -113,8 +114,9 @@ async function painelAtendente(store, userId, mes) {
       return { ...p, voce: { pos, pontos: meu, premio: meuPremio, premiado: !!meuPremio, alvoPos: alvo || null, faltamAlvo: alvo ? r1(Math.max(0, (lista[alvo - 1] || 0) - meu)) : 0, proximoPos: pos > 1 && acima != null ? pos - 1 : null, faltamProximo: acima != null ? r1(acima - meu) : 0 } };
     })(),
     posicao: { geral: posicao(pontos, userId), de: ativos.length, notas5: posicao(cinco, userId), semDados: !meus.length },
-    nivel: nivelDe(pontosMes),
-    niveis: NIVEIS,
+    nivel: nivelDe(pontosMes, niveisMes),
+    niveis: niveisMes,
+    ajusteNiveis: ajusteNiveis.dias ? { dias: ajusteNiveis.dias, base: ajusteNiveis.base } : null,   // mês começou no meio: níveis proporcionais aos dias apurados
     notasMes,
     evolucao: meus.map(e => ({ data: e.data, total: e.total }))
   };
@@ -157,7 +159,8 @@ async function painelRanking(store, mes, semPremiacao) {
   const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ativos.has(b.userId));
   const P = pontosPorUsuario(todas.filter(e => e.data.startsWith(mes)), bonusMes, missoesPagasNoMes(missoes, mes));
   const ordenado = [...P].filter(([id]) => ativos.has(id)).map(([id, v]) => [id, v.total]).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]);
-  const top = ordenado.slice(0, 5).map(([id, p]) => pessoa(id, { pos: 1 + ordenado.filter(x => x[1] > p).length, pontos: p, nivel: { nome: nivelDe(p).atual.nome, cor: nivelDe(p).atual.cor } }));
+  const niveisMes = await store.niveisDoMes(mes);
+  const top = ordenado.slice(0, 5).map(([id, p]) => pessoa(id, { pos: 1 + ordenado.filter(x => x[1] > p).length, pontos: p, nivel: { nome: nivelDe(p, niveisMes).atual.nome, cor: nivelDe(p, niveisMes).atual.cor } }));
 
   const datas = [...new Set(todas.map(e => e.data))].sort();
   const ultima = datas[datas.length - 1];

@@ -16,11 +16,19 @@ const NIVEIS = [
   { id: 'ouro', nome: 'Ouro', min: 2000, cor: '#D9A400' },
   { id: 'diamante', nome: 'Diamante', min: 2400, cor: '#18A0D0' }
 ];
-function nivelDe(pontos) {
+/** Os níveis acima foram pensados para um mês completo (DIAS_BASE dias apurados). Quando o mês começa no meio, a supervisão
+ *  informa quantos dias serão apurados e os pontos de cada nível encolhem na mesma proporção (arredondados de 10 em 10;
+ *  nunca sobem: mais dias que a base não aumenta a exigência). ajuste = { dias, base } ou null (sem ajuste). */
+const DIAS_BASE = 22;
+function niveisDoAjuste(ajuste) {
+  const fator = ajuste && ajuste.dias ? Math.min(1, ajuste.dias / (ajuste.base || DIAS_BASE)) : 1;
+  return NIVEIS.map(n => ({ ...n, minPadrao: n.min, min: n.min ? Math.round(n.min * fator / 10) * 10 : 0 }));
+}
+function nivelDe(pontos, niveis = NIVEIS) {
   let i = 0;
-  NIVEIS.forEach((n, k) => { if (pontos >= n.min) i = k; });
-  const prox = NIVEIS[i + 1] || null;
-  return { atual: NIVEIS[i], proximo: prox, faltam: prox ? Math.max(0, r1(prox.min - pontos)) : 0 };
+  niveis.forEach((n, k) => { if (pontos >= n.min) i = k; });
+  const prox = niveis[i + 1] || null;
+  return { atual: niveis[i], proximo: prox, faltam: prox ? Math.max(0, r1(prox.min - pontos)) : 0 };
 }
 
 /* ---------- sequência: dias seguidos batendo a meta ---------- */
@@ -117,13 +125,13 @@ const CONQUISTAS = [
   { id: 'dia110', icone: '🌟', nome: 'Dia 110+', desc: 'Faça 110 pontos ou mais em um único dia' },
   { id: 'csat5', icone: '💯', nome: 'CSAT 5,0', desc: 'Feche um dia com média 5,0 (mínimo de 5 avaliações)' },
   { id: 'fcr95', icone: '🎯', nome: 'Resolução máxima', desc: 'Chegue a 95% ou mais de FCR em um dia' },
-  { id: 'ouro', icone: '🥇', nome: 'Nível Ouro', desc: 'Acumule 2000 pontos em um mês' },
-  { id: 'diamante', icone: '💎', nome: 'Nível Diamante', desc: 'Acumule 2400 pontos em um mês' },
+  { id: 'ouro', icone: '🥇', nome: 'Nível Ouro', desc: 'Chegue ao nível Ouro em um mês' },
+  { id: 'diamante', icone: '💎', nome: 'Nível Diamante', desc: 'Chegue ao nível Diamante em um mês' },
   { id: 'elogio', icone: '💬', nome: 'Elogio de cliente', desc: 'Receba um elogio registrado pela supervisão' }
 ];
 
 /** Conquistas de UM atendente, com todo o histórico dele (lançamentos e bônus). */
-function conquistas(entradas, bonus) {
+function conquistas(entradas, bonus, niveisPorMes) {   // niveisPorMes: Map mês → níveis ajustados (sem entrada = padrão)
   const ord = [...entradas].sort(porData);
   const quando = {};   // id → primeira data em que foi conquistada
   const marca = (id, data) => { if (!quando[id] || data < quando[id]) quando[id] = data; };
@@ -143,7 +151,8 @@ function conquistas(entradas, bonus) {
       ...bonus.filter(b => mesDe(b.data) === m).map(b => ({ data: b.data, pts: b.pontos }))
     ].sort(porData);
     let acum = 0;
-    for (const ev of eventos) { acum += ev.pts; if (acum >= 2000) marca('ouro', ev.data); if (acum >= 2400) marca('diamante', ev.data); }
+    const nv = (niveisPorMes && niveisPorMes.get(m)) || NIVEIS, minOuro = nv.find(n => n.id === 'ouro').min, minDiamante = nv.find(n => n.id === 'diamante').min;
+    for (const ev of eventos) { acum += ev.pts; if (acum >= minOuro) marca('ouro', ev.data); if (acum >= minDiamante) marca('diamante', ev.data); }
   }
   for (const e of ord) {
     if (e.total >= 110) marca('dia110', e.data);
@@ -159,4 +168,4 @@ function conquistas(entradas, bonus) {
   }));
 }
 
-module.exports = { NIVEIS, nivelDe, SEQUENCIA, MISSAO, sequenciaDoMes, pontosPorUsuario, conquistas, CONQUISTAS, addDias, segundaDe, limitesDoMes, missoesSemanais, missoesPagasNoMes };
+module.exports = { NIVEIS, DIAS_BASE, niveisDoAjuste, nivelDe, SEQUENCIA, MISSAO, sequenciaDoMes, pontosPorUsuario, conquistas, CONQUISTAS, addDias, segundaDe, limitesDoMes, missoesSemanais, missoesPagasNoMes };

@@ -159,7 +159,8 @@
       const nivelCard = h('div', { class: 'card' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, 'Nível da temporada'), h('span', { class: 'muted' }, N.proximo ? `${nf(N.faltam)} pts para ${N.proximo.nome}` : 'Nível máximo!')),
         h('div', { class: 'prog' }, h('span', { style: `width:${progresso}%;background:${N.atual.cor}` })),
-        h('div', { class: 'row muted', style: 'justify-content:space-between;font-size:12px' }, d.niveis.map(n => h('span', {}, `${n.nome} ${n.min}`))));
+        h('div', { class: 'row muted', style: 'justify-content:space-between;font-size:12px' }, d.niveis.map(n => h('span', {}, `${n.nome} ${n.min}`))),
+        d.ajusteNiveis ? h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, `ℹ️ Neste mês os níveis foram ajustados para ${d.ajusteNiveis.dias} dias apurados (em vez de ${d.ajusteNiveis.base}).`) : '');
 
       if (!ultimo) {
         alvo.replaceChildren(topo, apelidoCard(), h('div', { class: 'card', style: 'margin-top:14px' }, h('b', {}, 'Ainda sem resultados em ' + mes.split('-').reverse().join('/') + '.'), h('p', { class: 'muted' }, 'Quando o primeiro dia for lançado, seus pontos e indicadores aparecem aqui.')), h('div', { style: 'margin-top:12px' }, window.Premiacao.cartao(d.premiacao, { avatar: window.UI.avatar })), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)), nivelCard, conquistasGrid(d.conquistas));   // o mural não depende de já ter resultados no mês

@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Store, ICONES_PREMIO, PREMIOS_MAX, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
+const { niveisDoAjuste } = require('./gamificacao.js');
 const { painelGerencial } = require('./gerencial.js');
 
 const RANKING_TOKEN = process.env.RANKING_TOKEN || '';
@@ -286,6 +287,21 @@ async function api(req, res, url) {
     }
 
     if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
+    if (rota === 'GET /api/admin/niveis') {
+      const mes = validaMes(url), a = await store.ajusteNiveis(mes);
+      // ?dias=&base= só simulam (prévia na tela); sem eles vale o que está salvo
+      const pd = url.searchParams.get('dias'), pb = url.searchParams.get('base');
+      const sim = pd !== null || pb !== null ? { dias: pd ? Number(pd) : null, base: pb ? Number(pb) : a.base } : a;
+      const ok = !sim.dias || (Number.isInteger(sim.dias) && sim.dias >= 1 && sim.dias <= 31) && Number.isInteger(sim.base) && sim.base >= 5 && sim.base <= 31;
+      const lista = l => l.map(n => ({ id: n.id, nome: n.nome, cor: n.cor, min: n.min }));
+      return json(res, 200, { ...a, padrao: lista(niveisDoAjuste(null)), ajustado: lista(niveisDoAjuste(ok && sim.dias ? sim : null)) });
+    }
+    if (rota === 'PUT /api/admin/niveis') {
+      const b = await corpo(req);
+      const r = await store.salvarAjusteNiveis(String(b.mes || ''), b.dias, b.base);
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
     if (rota === 'GET /api/admin/premios') {
       const mes = validaMes(url);
       return json(res, 200, { mes, ...(await store.premiosDoMes(mes)), icones: ICONES_PREMIO, max: PREMIOS_MAX });

@@ -2,6 +2,7 @@
 /* Regras de negócio sobre o armazenamento. A persistência fica nos drivers (server/drivers):
  *   MONGODB_URI definida → MongoDB · caso contrário → arquivo JSON local (DATA_DIR/db.json). */
 const crypto = require('crypto');
+const { DIAS_BASE, niveisDoAjuste } = require('./gamificacao.js');
 const Scoring = require('../public/js/scoring.js');
 const Bonecos = require('../public/js/bonecos.js');
 
@@ -380,6 +381,26 @@ class Store {
       lista.push({ pos, icone: ICONES_PREMIO.includes(i.icone) ? i.icone : ICONES_PREMIO[0], titulo, descricao, ativo: i.ativo !== false });
     }
     await this.d.savePremio({ mes, itens: lista.sort((a, b) => a.pos - b.pos), atualizadoEm: new Date().toISOString() });
+    return { ok: true };
+  }
+
+  /* ----- níveis da temporada: ajuste pelos dias efetivamente apurados no mês ----- */
+  async ajusteNiveis(mes) {
+    const x = (await this.d.listNiveisMes()).find(y => y.mes === mes);
+    return { mes, dias: x && x.dias ? x.dias : null, base: x && x.base ? x.base : DIAS_BASE };
+  }
+  /** Níveis vigentes no mês (pontos mínimos já ajustados). */
+  async niveisDoMes(mes) { const a = await this.ajusteNiveis(mes); return niveisDoAjuste(a.dias ? a : null); }
+  /** Todos os meses que têm ajuste: Map mês → níveis (para as conquistas Ouro/Diamante). */
+  async niveisPorMes() { return new Map((await this.d.listNiveisMes()).filter(x => x.dias).map(x => [x.mes, niveisDoAjuste(x)])); }
+  /** dias vazio/null = remove o ajuste (níveis padrão). */
+  async salvarAjusteNiveis(mes, dias, base) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
+    const semAjuste = dias === null || dias === undefined || dias === '';
+    const d = Number(dias), b = base === undefined || base === null || base === '' ? DIAS_BASE : Number(base);
+    if (!semAjuste && (!Number.isInteger(d) || d < 1 || d > 31)) return { erro: 'Os dias apurados devem ficar entre 1 e 31.' };
+    if (!Number.isInteger(b) || b < 5 || b > 31) return { erro: 'Os dias de um mês completo devem ficar entre 5 e 31.' };
+    await this.d.saveNiveisMes({ mes, dias: semAjuste ? null : d, base: b, atualizadoEm: new Date().toISOString() });
     return { ok: true };
   }
 

@@ -433,6 +433,36 @@
     desenhaLista(); desenhaForm();
   }
 
+  /* ----- níveis da temporada: ajuste automático pelos dias apurados no mês ----- */
+  function cartaoNiveis() {
+    const box = h('div', { class: 'card', style: 'padding:14px' });
+    let mes = hoje().slice(0, 7), tick = 0;
+    async function desenha() {
+      const d = await api('GET', '/admin/niveis?mes=' + mes);
+      const dias = h('input', { type: 'number', min: '1', max: '31', step: '1', value: d.dias || '', placeholder: 'sem ajuste', 'aria-label': 'Dias apurados no mês' });
+      const base = h('input', { type: 'number', min: '5', max: '31', step: '1', value: d.base, 'aria-label': 'Dias de um mês completo' });
+      const msg = h('p', { class: 'err', role: 'alert' }), tabela = h('div');
+      const mostra = (lista) => tabela.replaceChildren(h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Nível'), h('th', {}, 'Pontos no mês completo'), h('th', {}, 'Pontos neste mês'))),
+        h('tbody', {}, lista.padrao.map((n, i) => h('tr', {}, h('td', { style: `color:${n.cor};font-weight:700` }, '◆ ' + n.nome), h('td', {}, nf(n.min, 0)), h('td', { style: 'font-weight:700' }, nf(lista.ajustado[i].min, 0)))))));
+      mostra(d);
+      const previa = async () => { const mine = ++tick; try { const r = await api('GET', `/admin/niveis?mes=${mes}&dias=${encodeURIComponent(dias.value)}&base=${encodeURIComponent(base.value)}`); if (mine === tick) { msg.textContent = ''; mostra(r); } } catch (e) { msg.textContent = e.message; } };
+      dias.addEventListener('input', previa); base.addEventListener('input', previa);
+      const salvar = async (semAjuste) => {
+        msg.textContent = '';
+        try { await api('PUT', '/admin/niveis', { mes, dias: semAjuste ? null : dias.value, base: base.value }); toast(semAjuste ? 'Níveis voltaram ao padrão.' : 'Níveis ajustados.'); window.dispatchEvent(new Event('ranking:atualizar')); await desenha(); }
+        catch (e) { msg.textContent = e.message; }
+      };
+      const mesInp = h('input', { type: 'month', value: mes, 'aria-label': 'Mês', onchange: async () => { if (mesInp.value) { mes = mesInp.value; try { await desenha(); } catch (e) { toast(e.message); } } } });
+      box.replaceChildren(
+        h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Se o mês começou no meio (ou só alguns dias valem), informe quantos dias serão apurados. Os pontos de cada nível diminuem na mesma proporção: pontos × dias apurados ÷ dias de um mês completo. Vale para o ranking, a área do atendente e as conquistas Ouro e Diamante daquele mês.'),
+        h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Mês', mesInp), h('label', { class: 'f' }, 'Dias apurados neste mês', dias), h('label', { class: 'f' }, 'Dias de um mês completo (referência)', base)),
+        tabela, msg,
+        h('div', { class: 'row end', style: 'margin-top:10px' }, d.dias ? h('button', { class: 'btn', type: 'button', onclick: () => salvar(true) }, 'Remover ajuste') : null, h('button', { class: 'btn primary', type: 'button', onclick: () => salvar(false) }, 'Salvar ajuste')));
+    }
+    desenha().catch(e => box.replaceChildren(h('p', { class: 'err' }, e.message)));
+    return box;
+  }
+
   /* ----- aba 2: metas e regras ----- */
   async function abaMetas(root, sel) {
     const { versoes } = await api('GET', '/admin/config');
@@ -506,6 +536,7 @@ Salvar mesmo assim?`)) return;
         h('label', { class: 'f' }, 'Vale a partir de', vigencia)),
       h('p', { class: 'muted', style: 'margin-top:8px' }, 'Abaixo do CSAT mínimo, o TMA vale metade. Qualidade de registro = registros feitos no IXC ÷ volume atendido no OPA. Dias já lançados mantêm a pontuação da meta que valia naquela data.'),
       msg, h('div', { class: 'row end' }, salvar),
+      h('div', { class: 'sec' }, 'Níveis da temporada'), cartaoNiveis(),
       h('div', { class: 'sec' }, 'Versões de metas'),
       h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Cada versão vale da sua data até a data da próxima. Para corrigir, clique em Editar, ajuste e salve com a mesma data. A que está marcada como “vale hoje” é a que o painel usa agora.'),
       ...versoes.map(v => {
