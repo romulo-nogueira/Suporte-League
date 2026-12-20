@@ -310,10 +310,10 @@
       const d = await api('GET', '/admin/acessos?mes=' + mes);
       const kpi = (t, v, ex) => h('div', { class: 'card kpi' }, h('div', { class: 'muted' }, t), h('div', { class: 'big' }, String(v)), h('div', { class: 'muted', style: 'font-size:12px' }, ex || ''));
       const max = Math.max(1, ...d.porDia.map(x => x.acessos));
-      const barras = d.porDia.length ? h('div', { style: 'display:flex;align-items:flex-end;gap:4px;height:110px;padding:8px 2px 0;overflow-x:auto', role: 'img', 'aria-label': 'Acessos por dia' },
+      const barras = d.porDia.length ? h('div', { style: 'display:flex;align-items:flex-end;gap:4px;height:84px;padding:4px 2px 0;overflow-x:auto', role: 'img', 'aria-label': 'Acessos por dia' },
         d.porDia.map(x => h('div', { style: 'flex:0 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%', title: `${x.data.split('-').reverse().join('/')}: ${x.acessos} acesso(s), ${x.pessoas} pessoa(s) logada(s), ${x.visitantes} visitante(s)` },
           h('span', { style: 'font-size:10px;color:var(--muted)' }, String(x.acessos)),
-          h('div', { style: `width:100%;border-radius:4px 4px 0 0;background:var(--accent);height:${Math.max(4, Math.round(x.acessos / max * 78))}px` }),
+          h('div', { style: `width:100%;border-radius:4px 4px 0 0;background:var(--accent);height:${Math.max(4, Math.round(x.acessos / max * 52))}px` }),
           h('span', { style: 'font-size:10px;color:var(--muted)' }, x.data.slice(8))))) : h('p', { class: 'muted' }, 'Ainda não há acessos registrados neste mês.');
       const linhaOn = p => h('div', { class: 'row', style: 'align-items:center;gap:10px;padding:6px 0' }, avatar({ nome: p.nome, exibicao: p.nome, avatar: p.avatar }, 34),
         h('b', {}, p.nome), p.papel === 'admin' ? h('span', { class: 'tag' }, 'supervisão') : (p.real && p.real !== p.nome ? h('span', { class: 'muted' }, p.real) : ''), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--good)' }, '● ' + visto(p.visto)));
@@ -333,7 +333,7 @@
         h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, 'Acesso = abrir a plataforma (uma vez por aba aberta). Quem aparece como “nunca acessou” ainda não entrou neste mês.'),
         h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl-esq' },
           h('thead', {}, h('tr', {}, h('th', {}, 'Atendente'), h('th', {}, 'Último acesso'), h('th', { class: 'dir' }, 'Dias no mês'), h('th', { class: 'dir' }, 'Acessos'))),
-          h('tbody', {}, pessoas.map(p => h('tr', {}, h('td', {}, h('div', { class: 'row', style: 'align-items:center;gap:8px' }, avatar({ nome: p.nome, exibicao: p.nome, avatar: p.avatar }, 26), h('span', {}, p.nome, p.real && p.real !== p.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em' }, p.real) : ''))),
+          h('tbody', {}, pessoas.map(p => h('tr', {}, h('td', {}, h('div', { class: 'row', style: 'align-items:center;gap:8px' }, avatar({ nome: p.nome, exibicao: p.nome, avatar: p.avatar }, 22), h('span', {}, p.nome, p.real && p.real !== p.nome ? h('span', { class: 'muted', style: 'font-size:.85em;margin-left:6px' }, p.real) : ''))),
             h('td', { style: p.ultimo ? '' : 'color:var(--bad)' }, quando(p.ultimo)), h('td', { class: 'dir' }, String(p.dias)), h('td', { class: 'dir' }, String(p.acessos))))))));
     }
     await carrega();
@@ -486,9 +486,9 @@
     }
 
     el.data = h('input', { type: 'date', value: L.data, max: '2100-01-01', onchange: async () => { if (!el.data.value) return; L.data = el.data.value; await carregar(); desenhaLista(); desenhaForm(); } });
-    el.resumo = h('span', { class: 'muted' }); el.lista = h('div', { class: 'lista dupla' }); el.form = h('div');
+    el.resumo = h('span', { class: 'muted' }); el.lista = h('div', { class: 'lista' }); el.form = h('div');
     await carregar();
-    root.replaceChildren(h('div', { class: 'split split-lanc' },
+    root.replaceChildren(h('div', { class: 'split' },
       h('div', {}, h('label', { class: 'f' }, 'Data', el.data), h('div', { style: 'margin:10px 0 6px' }, el.resumo), el.lista), el.form));
     desenhaLista(); desenhaForm();
   }
