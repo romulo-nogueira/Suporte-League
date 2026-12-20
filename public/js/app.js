@@ -614,6 +614,7 @@ Salvar mesmo assim?`)) return;
 
   async function abaAtendentes(root) {
     const A = { lista: [], sel: null, boneco: '', cor: CORES[0] };
+    const rotulo = u => u.apelido ? `${u.apelido} (${u.nome})` : u.nome;   // como a pessoa aparece nos avisos e confirmações
     const f = {};
 
     async function carregar() { A.lista = (await api('GET', '/admin/atendentes')).atendentes; }
@@ -631,6 +632,7 @@ Salvar mesmo assim?`)) return;
     function desenhaForm() {
       const u = A.lista.find(a => a.id === A.sel);
       A.boneco = u ? (u.avatar.boneco || '') : ''; A.cor = u ? u.avatar.cor : CORES[A.lista.length % CORES.length];
+      f.padrao = h('input', { type: 'text', autocomplete: 'off', placeholder: 'senha padrão (mín. 8)', 'aria-label': 'Senha padrão', value: A.padrao || '', style: 'max-width:210px' });
       f.nome = h('input', { type: 'text', maxlength: '60', value: u ? u.nome : '', oninput: desenhaAvatar });
       f.apelido = h('input', { type: 'text', maxlength: '24', value: u ? u.apelido : '', placeholder: 'Ex.: Thigas', oninput: desenhaAvatar });
       f.usuario = h('input', { type: 'text', autocapitalize: 'none', autocomplete: 'off', value: u ? u.usuario : '' });
@@ -643,9 +645,14 @@ Salvar mesmo assim?`)) return;
         u && u.apelidoPedido ? h('div', { class: 'aviso', style: 'margin-top:10px' }, h('b', {}, 'Apelido sugerido pela pessoa: ' + u.apelidoPedido), h('div', { class: 'row', style: 'margin-top:8px' },
           h('button', { class: 'btn primary', type: 'button', onclick: () => moderar('aprovar') }, '✔ Aprovar'), h('button', { class: 'btn danger', type: 'button', onclick: () => moderar('recusar') }, '✖ Recusar'))) : '',
         u && !u.apelido ? h('p', { class: 'muted', style: 'margin:6px 0 0' }, u.semApelido ? 'Sem apelido: o painel mostra "Novo jogador" até a pessoa escolher e você aprovar.' : 'Sem apelido: o painel mostra o nome completo. Preencha para trocar.') : '',
-        u ? h('div', { class: 'row', style: 'align-items:center;margin-top:10px;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(false) }, '🔑 Gerar nova senha temporária'), h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(true) }, '↩ Voltar à senha padrão'),
-          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Use se a pessoa esquecer a senha. Ela cria uma nova no próximo acesso, diferente das que já usou.'))
-          : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
+        u ? h('div', { class: 'sec' }, 'Senha de acesso') : '',
+        u ? h('div', { style: 'display:grid;gap:10px' },
+          h('div', { class: 'row', style: 'align-items:center;gap:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(false) }, '🔑 Gerar nova senha temporária'),
+            h('span', { class: 'muted' }, 'O sistema cria uma senha aleatória, que aparece uma única vez.')),
+          h('div', { class: 'row', style: 'align-items:center;gap:10px' }, f.padrao, h('button', { class: 'btn', type: 'button', onclick: () => novaSenha(true) }, '↩ Voltar à senha padrão'),
+            h('span', { class: 'muted' }, 'Digite a senha padrão do time (a mesma do cadastro em lote).')),
+          h('span', { class: 'muted' }, u.trocarSenha ? 'Esta pessoa ainda não criou a própria senha.' : 'Nos dois casos a pessoa é desconectada e cria uma nova senha no próximo acesso, diferente das que já usou.'))
+        : h('p', { class: 'muted', style: 'margin:10px 0 0' }, 'A senha é gerada pelo sistema e aparece uma única vez, depois de cadastrar. A pessoa cria a própria senha no primeiro acesso.'),
         h('div', { class: 'sec' }, 'Avatar'),
         h('div', { class: 'row', style: 'align-items:flex-start' }, f.prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, f.emojis, f.cores)),
         u ? h('label', { class: 'row', style: 'margin-top:14px' }, f.ativo, 'Ativo (desmarque para quem saiu do time; o histórico é mantido)') : '',
@@ -655,12 +662,13 @@ Salvar mesmo assim?`)) return;
       desenhaAvatar();
     }
     /** Mostra a senha temporária uma única vez (não fica guardada em lugar nenhum). */
-    function mostraSenha(u, senha) {
+    function mostraSenha(u, senha, padrao) {
       const copiar = h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard.writeText(senha).then(() => toast('Senha copiada.'), () => toast('Não consegui copiar: selecione e copie à mão.')); } }, '📋 Copiar senha');
       const caixa = h('div', { class: 'senha-temp', role: 'status' },
-        h('b', {}, 'Senha temporária de ' + rotulo(u)), h('div', { class: 'senha-valor' }, senha),
+        h('b', {}, (padrao ? 'Senha padrão de ' : 'Senha temporária de ') + rotulo(u)), h('div', { class: 'senha-valor' }, senha),
         h('p', { class: 'muted', style: 'margin:6px 0 10px' }, 'Usuário: ' + u.usuario + '. Repasse à pessoa (ela cria a própria senha no primeiro acesso). Esta senha não aparece de novo: se perder, gere outra.'),
         h('div', { class: 'row' }, copiar, h('button', { class: 'btn', type: 'button', onclick: () => caixa.remove() }, 'Já anotei')));
+      f.form.querySelectorAll('.senha-temp').forEach(x => x.remove());   // só a mais recente fica na tela
       f.form.prepend(caixa);
     }
     async function novaSenha(padrao) {
@@ -668,11 +676,13 @@ Salvar mesmo assim?`)) return;
       if (!u) return;
       let corpo = {};
       if (padrao) {
-        const sp = prompt('Senha padrão para ' + rotulo(u) + ' (mínimo 8 caracteres).\nA pessoa será obrigada a trocá-la no próximo acesso:');
-        if (sp == null) return;
-        corpo = { senha: sp };
+        const sp = f.padrao.value;
+        if (sp.length < 8) { f.msg.textContent = 'Digite a senha padrão (mínimo 8 caracteres) no campo ao lado do botão.'; f.padrao.focus(); return; }
+        if (!confirm('Voltar ' + rotulo(u) + ' para a senha padrão que você digitou?\n\nA senha atual deixa de valer, a pessoa será desconectada e terá de criar uma nova no próximo acesso.')) return;
+        A.padrao = sp; corpo = { senha: sp };
       } else if (!confirm('Gerar uma nova senha temporária para ' + rotulo(u) + '?\n\nA senha atual deixa de valer e ' + u.exibicao.split(' ')[0] + ' será desconectado(a).')) return;
-      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha', corpo); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria); }
+      f.msg.textContent = '';
+      try { const r = await api('POST', '/admin/atendentes/' + u.id + '/senha', corpo); await carregar(); desenhaLista(); desenhaForm(); mostraSenha(u, r.senhaTemporaria, padrao); }
       catch (e) { f.msg.textContent = e.message; }
     }
     async function moderar(acao) {
