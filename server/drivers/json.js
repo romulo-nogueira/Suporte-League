@@ -102,6 +102,24 @@ class JsonDriver {
   }
   async deleteIxc(data, userId) { this.db.ixc = this.db.ixc.filter(r => !(r.data === data && r.userId === userId)); this._save(); }
 
+  /* Remoções em lote (uma gravação em disco só). */
+  async apagarDadosDoUsuario(userId) {
+    const antes = { l: this.db.entries.length, b: this.db.bonus.length, r: this.db.comentarios.length };
+    this.db.entries = this.db.entries.filter(e => e.userId !== userId);
+    this.db.bonus = this.db.bonus.filter(b => b.userId !== userId);
+    this.db.ixc = this.db.ixc.filter(x => x.userId !== userId);
+    this.db.comentarios = this.db.comentarios.filter(c => c.userId !== userId);
+    this._save();
+    return { lancamentos: antes.l - this.db.entries.length, bonus: antes.b - this.db.bonus.length, recados: antes.r - this.db.comentarios.length };
+  }
+  async apagarDadosDeAtendentes(adminIds) {
+    const antes = { l: this.db.entries.length, b: this.db.bonus.length, r: this.db.comentarios.length };
+    this.db.entries = []; this.db.bonus = []; this.db.ixc = [];
+    this.db.comentarios = this.db.comentarios.filter(c => adminIds.includes(c.userId));
+    this._save();
+    return { lancamentos: antes.l, bonus: antes.b, recados: antes.r - this.db.comentarios.length };
+  }
+
   /** Premiação: um documento por mês de vigência { mes, itens: [{ pos, icone, titulo, descricao }], atualizadoEm } */
   async listPremios() { return this.db.premios.map(p => ({ ...p })); }
   async savePremio(p) {

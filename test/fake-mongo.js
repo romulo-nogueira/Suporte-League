@@ -6,6 +6,7 @@ function casa(doc, filtro) {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       if ('$gte' in v && !(get(doc, k) >= v.$gte)) return false;
       if ('$lte' in v && !(get(doc, k) <= v.$lte)) return false;
+      if ('$nin' in v && v.$nin.includes(get(doc, k))) return false;
       return true;
     }
     return get(doc, k) === v;
@@ -33,7 +34,7 @@ class Colecao {
     this.docs.set(novo._id, novo);
   }
   async deleteOne(f) { for (const [k, d] of this.docs) if (casa(d, f)) { this.docs.delete(k); return; } }
-  async deleteMany(f) { for (const [k, d] of this.docs) if (casa(d, f)) this.docs.delete(k); }
+  async deleteMany(f) { let n = 0; for (const [k, d] of this.docs) if (casa(d, f)) { this.docs.delete(k); n++; } return { deletedCount: n }; }
 }
 
 class FakeMongoClient {

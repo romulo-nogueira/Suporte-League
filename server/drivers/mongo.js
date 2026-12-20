@@ -14,6 +14,17 @@
 
 const SEM_ID = { projection: { _id: 0 } };
 const duplicado = e => e && e.code === 11000;
+/** Filtro { data | desde..ate, userId } usado por lançamentos, bônus e base do IXC. */
+function filtro({ data, desde, ate, userId } = {}) {
+  const q = {};
+  if (data) q.data = data;
+  else if (desde || ate) q.data = { ...(desde && { $gte: desde }), ...(ate && { $lte: ate }) };
+  if (userId) q.userId = userId;
+  return q;
+}
+/** Grava (ou substitui) um documento cujo _id é `id`. */
+const salvar = (col, id, doc) => col.replaceOne({ _id: id }, { ...doc, _id: id }, { upsert: true });
+const chave = (data, userId) => data + '|' + userId;
 
 class MongoDriver {
   /** `fabrica` só existe para testes (injeta um MongoDB falso); em produção usa o pacote oficial. */
@@ -31,6 +42,9 @@ class MongoDriver {
     await this.E.createIndex({ data: 1 });
     await this.E.createIndex({ userId: 1, data: 1 });
     await this.B.createIndex({ userId: 1, data: 1 });
+    await this.X.createIndex({ data: 1, userId: 1 });   // base do IXC: lida por dia e por pessoa
+    await this.K.createIndex({ userId: 1 });
+    await this.K.createIndex({ criadoEm: -1 });
   }
   async close() { if (this.client) await this.client.close(); }
 
@@ -39,58 +53,51 @@ class MongoDriver {
   async deleteUser(id) { await this.U.deleteOne({ _id: id }); }
   async listUsers() { return this.U.find({}, SEM_ID).toArray(); }
   async saveUser(u) {
-    try { await this.U.replaceOne({ _id: u.id }, { ...u, _id: u.id }, { upsert: true }); }
+    try { await salvar(this.U, u.id, u); }
     catch (e) { if (duplicado(e)) throw Object.assign(new Error('usuario duplicado'), { duplicado: true }); throw e; }
   }
 
   async listConfigs() { return this.C.find({}, SEM_ID).sort({ from: 1 }).toArray(); }
   async deleteConfig(from) { await this.C.deleteOne({ _id: from }); }
-  async saveConfig(c) { await this.C.replaceOne({ _id: c.from }, { ...c, _id: c.from }, { upsert: true }); }
+  async saveConfig(c) { await salvar(this.C, c.from, c); }
 
-  async listEntries({ data, desde, ate, userId } = {}) {
-    const q = {};
-    if (data) q.data = data;
-    else if (desde || ate) q.data = { ...(desde && { $gte: desde }), ...(ate && { $lte: ate }) };
-    if (userId) q.userId = userId;
-    return this.E.find(q, SEM_ID).toArray();
-  }
-  async saveEntry(reg) { await this.E.replaceOne({ _id: reg.data + '|' + reg.userId }, { ...reg, _id: reg.data + '|' + reg.userId }, { upsert: true }); }
-  async deleteEntry(data, userId) { await this.E.deleteOne({ _id: data + '|' + userId }); }
+  async listEntries(f) { return this.E.find(filtro(f), SEM_ID).toArray(); }
+  async saveEntry(reg) { await salvar(this.E, chave(reg.data, reg.userId), reg); }
+  async deleteEntry(data, userId) { await this.E.deleteOne({ _id: chave(data, userId) }); }
 
-  async listBonus({ desde, ate, userId } = {}) {
-    const q = {};
-    if (desde || ate) q.data = { ...(desde && { $gte: desde }), ...(ate && { $lte: ate }) };
-    if (userId) q.userId = userId;
-    return this.B.find(q, SEM_ID).toArray();
-  }
-  async saveBonus(b) { await this.B.replaceOne({ _id: b.id }, { ...b, _id: b.id }, { upsert: true }); }
+  async listBonus(f) { return this.B.find(filtro(f), SEM_ID).toArray(); }
+  async saveBonus(b) { await salvar(this.B, b.id, b); }
   async deleteBonus(id) { await this.B.deleteOne({ _id: id }); }
 
   async listMissoes() { return this.M.find({}, SEM_ID).toArray(); }
-  async saveMissao(m) { await this.M.replaceOne({ _id: m.id }, { ...m, _id: m.id }, { upsert: true }); }
+  async saveMissao(m) { await salvar(this.M, m.id, m); }
   async deleteMissao(id) { await this.M.deleteOne({ _id: id }); }
 
   async listComentarios() { return this.K.find({}, SEM_ID).toArray(); }
-  async saveComentario(c) { await this.K.replaceOne({ _id: c.id }, { ...c, _id: c.id }, { upsert: true }); }
+  async saveComentario(c) { await salvar(this.K, c.id, c); }
   async deleteComentario(id) { await this.K.deleteOne({ _id: id }); }
 
-  async listIxc({ data, desde, ate, userId } = {}) {
-    const q = {};
-    if (data) q.data = data;
-    else if (desde || ate) q.data = { ...(desde && { $gte: desde }), ...(ate && { $lte: ate }) };
-    if (userId) q.userId = userId;
-    return this.X.find(q, SEM_ID).toArray();
-  }
-  async saveIxc(r) { await this.X.replaceOne({ _id: r.data + '|' + r.userId }, { ...r, _id: r.data + '|' + r.userId }, { upsert: true }); }
-  async deleteIxc(data, userId) { await this.X.deleteOne({ _id: data + '|' + userId }); }
+  async listIxc(f) { return this.X.find(filtro(f), SEM_ID).toArray(); }
+  async saveIxc(r) { await salvar(this.X, chave(r.data, r.userId), r); }
+  async deleteIxc(data, userId) { await this.X.deleteOne({ _id: chave(data, userId) }); }
 
   async getAcessos(mes) { return this.A.findOne({ _id: mes }, SEM_ID); }
-  async saveAcessos(x) { await this.A.replaceOne({ _id: x.mes }, { ...x, _id: x.mes }, { upsert: true }); }
+  async saveAcessos(x) { await salvar(this.A, x.mes, x); }
   async listNiveisMes() { return this.N.find({}, SEM_ID).toArray(); }
-  async saveNiveisMes(x) { await this.N.replaceOne({ _id: x.mes }, { ...x, _id: x.mes }, { upsert: true }); }
+  async saveNiveisMes(x) { await salvar(this.N, x.mes, x); }
 
   async listPremios() { return this.P.find({}, SEM_ID).toArray(); }
-  async savePremio(p) { await this.P.replaceOne({ _id: p.mes }, { ...p, _id: p.mes }, { upsert: true }); }
+  async savePremio(p) { await salvar(this.P, p.mes, p); }
+
+  /* Remoções em lote: uma chamada por coleção (em vez de uma por registro). */
+  async apagarDadosDoUsuario(userId) {
+    const [l, b, , r] = await Promise.all([this.E, this.B, this.X, this.K].map(c => c.deleteMany({ userId })));
+    return { lancamentos: l.deletedCount, bonus: b.deletedCount, recados: r.deletedCount };
+  }
+  async apagarDadosDeAtendentes(adminIds) {
+    const [l, b, , r] = await Promise.all([this.E.deleteMany({}), this.B.deleteMany({}), this.X.deleteMany({}), this.K.deleteMany({ userId: { $nin: adminIds } })]);
+    return { lancamentos: l.deletedCount, bonus: b.deletedCount, recados: r.deletedCount };
+  }
 
   /** Só para testes: apaga tudo. Recusa bancos cujo nome não termine em "_teste". */
   async dropAll() {
