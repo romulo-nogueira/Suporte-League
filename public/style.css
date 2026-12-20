@@ -512,3 +512,22 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
 .sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* rodapé */
 .rodape { text-align: center; color: var(--muted); font-size: 12.5px; padding: 6px 16px 22px; }
+
+/* painel do administrador: menu lateral à esquerda (no lugar das abas no topo) */
+.modal.lat { width: min(1200px, 100%); height: calc(100dvh - 24px); display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.modal.lat.largo { width: min(1480px, 100%); }
+.modal.lat .m-head { grid-column: 1 / -1; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
+.m-lateral { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-right: 1px solid var(--line); overflow-y: auto; }
+.m-lateral button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; border-left: 3px solid transparent; }
+.m-lateral button span { width: 20px; text-align: center; flex: none; }
+.m-lateral button:hover { background: rgba(120, 140, 170, .14); color: var(--ink); }
+.m-lateral button[aria-selected=true] { background: rgba(31, 111, 235, .14); color: var(--ink); border-left-color: var(--accent); }
+.m-lateral button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 760px) {
+  .modal.lat { display: flex; flex-direction: column; height: auto; max-height: calc(100dvh - 16px); }
+  .modal.lat .m-head { padding: 12px 14px; }
+  .m-lateral { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; flex: none; overflow: visible; }
+  .m-lateral button { padding: 6px 8px; gap: 6px; font-size: 12.5px; border-left: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; }
+  .m-lateral button[aria-selected=true] { border-bottom-color: var(--accent); }
+  .modal.lat > .m-body { flex: 1 1 auto; min-height: 0; }
+}
