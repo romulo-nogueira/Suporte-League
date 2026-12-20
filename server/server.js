@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { Store, ICONES_PREMIO, PREMIOS_MAX, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
 const { niveisDoAjuste } = require('./gamificacao.js');
@@ -71,8 +72,10 @@ const SEG = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 };
 function json(res, status, obj, extra) {
-  const b = Buffer.from(JSON.stringify(obj));
-  res.writeHead(status, { ...SEG, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': b.length, ...extra });
+  let b = Buffer.from(JSON.stringify(obj));
+  const gz = b.length > 1024 && /\bgzip\b/.test(String(res.req && res.req.headers['accept-encoding'] || ''));   // respostas grandes vão comprimidas
+  if (gz) b = zlib.gzipSync(b, { level: 6 });
+  res.writeHead(status, { ...SEG, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(gz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}), 'Content-Length': b.length, ...extra });
   res.end(b);
 }
 function corpo(req) {
@@ -87,6 +90,18 @@ function corpo(req) {
 }
 const validaMes = url => { const m = url.searchParams.get('mes') || hoje().slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) throw erro(400, 'Mês inválido.'); return m; };
 
+/* O ranking público é o mesmo para todo mundo e abre toda hora (TV, vários aparelhos): guarda o resultado por poucos
+ * segundos e recalcula na hora quando qualquer dado muda. Pedidos simultâneos dividem o mesmo cálculo. */
+const RANKING_TTL = 20000, rankingCache = new Map();
+function rankingEmCache(mes) {
+  const c = rankingCache.get(mes);
+  if (c && Date.now() - c.t < RANKING_TTL) return c.p;
+  const p = painelRanking(store, mes);
+  rankingCache.set(mes, { t: Date.now(), p });
+  p.catch(() => rankingCache.delete(mes));
+  if (rankingCache.size > 24) rankingCache.delete(rankingCache.keys().next().value);
+  return p;
+}
 async function api(req, res, url) {
   const rota = req.method + ' ' + url.pathname;
   const ip = clientIp(req);
@@ -162,7 +177,7 @@ async function api(req, res, url) {
   /* ----- painel público de ranking (TV / link): só pontos. RANKING_TOKEN opcional exige ?t=... ----- */
   if (rota === 'GET /api/ranking') {
     if (RANKING_TOKEN && !igual(url.searchParams.get('t') || '', RANKING_TOKEN)) throw erro(401, 'Link do ranking inválido.');
-    return json(res, 200, await painelRanking(store, validaMes(url)));
+    return json(res, 200, await rankingEmCache(validaMes(url)));
   }
 
   /* ----- área do atendente: só os dados da própria pessoa ----- */
@@ -339,6 +354,16 @@ async function api(req, res, url) {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+/* Arquivos do site: lidos uma vez, comprimidos (gzip) e guardados em memória; o navegador revalida com ETag (304, sem baixar de novo). */
+const arquivos = new Map();
+function arquivo(file) {
+  const st = fs.statSync(file), c = arquivos.get(file);
+  if (c && c.mtime === st.mtimeMs) return c;
+  const buf = fs.readFileSync(file);
+  const novo = { mtime: st.mtimeMs, buf, gz: buf.length > 1024 ? zlib.gzipSync(buf, { level: 9 }) : null, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 20) + '"' };
+  arquivos.set(file, novo);
+  return novo;
+}
 function estatico(req, res, url) {
   let p;
   try { p = decodeURIComponent(url.pathname); } catch (e) { throw erro(400, 'Endereço inválido.'); }
@@ -347,10 +372,14 @@ function estatico(req, res, url) {
   else if (p === '/area') p = '/area.html';   // login e área individual
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep) || !MIME[path.extname(file)]) throw erro(404, 'Não encontrado.');
-  let buf;
-  try { buf = fs.readFileSync(file); } catch (e) { throw erro(404, 'Não encontrado.'); }
-  res.writeHead(200, { ...SEG, 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache', 'Content-Length': buf.length });
-  res.end(req.method === 'HEAD' ? undefined : buf);
+  let a;
+  try { a = arquivo(file); } catch (e) { throw erro(404, 'Não encontrado.'); }
+  const cab = { ...SEG, 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache', ETag: a.etag, Vary: 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === a.etag) { res.writeHead(304, cab); return res.end(); }
+  const gz = a.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  const corpoB = gz ? a.gz : a.buf;
+  res.writeHead(200, { ...cab, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': corpoB.length });
+  res.end(req.method === 'HEAD' ? undefined : corpoB);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -359,7 +388,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/healthz') return json(res, 200, { ok: !!store });
     if (url.pathname.startsWith('/api/')) {
       if (!store) throw erro(503, 'Servidor iniciando (conectando ao banco). Tente de novo em instantes.');
-      return await api(req, res, url);
+      if (req.method !== 'GET' && req.method !== 'HEAD') rankingCache.clear();
+      try { return await api(req, res, url); } finally { if (req.method !== 'GET' && req.method !== 'HEAD') rankingCache.clear(); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw erro(405, 'Método não permitido.');
     estatico(req, res, url);
