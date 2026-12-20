@@ -101,11 +101,12 @@
     const prevFocus = document.activeElement;
     const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
-    const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
+    const tabs = h('div', { class: 'm-lateral', role: 'tablist', 'aria-orientation': 'vertical' });
+    const ICONE = { perfil: '👤', lanc: '✍️', ixc: '📥', geral: '📊', ficha: '🧑‍💼', dash: '📈', metas: '🎯', bonus: '🎁', missoes: '🚀', premios: '🏆', mural: '💬', acessos: '👀', atend: '👥' };
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil' },
+      h('div', { class: 'modal lat', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil' },
         h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'btn', type: 'button', style: 'margin-left:auto', onclick: async () => { try { await api('POST', '/logout'); } catch (e) { /* sai mesmo assim */ } location.replace('/'); } }, '🚪 Sair'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
@@ -114,7 +115,7 @@
       lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, acessos: abaAcessos, atend: abaAtendentes
     };
     function ir(id) {
-      tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
+      tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', type: 'button', 'aria-selected': String(k === id), onclick: () => ir(k) }, h('span', { 'aria-hidden': 'true' }, ICONE[k] || '•'), t)));
       ov.firstChild.classList.toggle('largo', id === 'geral' || id === 'dash' || id === 'ficha');
       body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
       render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
