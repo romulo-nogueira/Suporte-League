@@ -146,20 +146,20 @@ async function premiacao(store, mes, lideres) {
 }
 
 async function painelRanking(store, mes, semPremiacao) {
-  const ativos = new Map((await store.listarAtendentes()).filter(u => u.ativo).map(u => [u.id, u]));
-  const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.exibicao, avatar: u.avatar, ...extra }; };
   const hojeStr = hoje();
   // busca a temporada + 45 dias antes do início dela (cobre as semanas das pontas e as duas últimas semanas lançadas)
   const desde = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1) - 45 * 864e5).toISOString().slice(0, 10);
-  const todas = (await store.entradas({ desde })).filter(e => ativos.has(e.userId));
-  const configs = await store.listarConfigs();
+  // as leituras não dependem umas das outras: vão juntas (com banco na nuvem, cada ida e volta pesa)
+  const [atend, entradasTodas, configs, bonusTodos, niveisMes, cfgHoje] = await Promise.all([store.listarAtendentes(), store.entradas({ desde }), store.listarConfigs(), store.listarBonus({ desde: mes + '-01', ate: mes + '-31' }), store.niveisDoMes(mes), store.configNaData(hojeStr)]);
+  const ativos = new Map(atend.filter(u => u.ativo).map(u => [u.id, u]));
+  const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.exibicao, avatar: u.avatar, ...extra }; };
+  const todas = entradasTodas.filter(e => ativos.has(e.userId));
   const missoes = missoesSemanais(todas, configs, hojeStr);
 
   // temporada (mês): dias + sequência + bônus + missão
-  const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ativos.has(b.userId));
+  const bonusMes = bonusTodos.filter(b => ativos.has(b.userId));
   const P = pontosPorUsuario(todas.filter(e => e.data.startsWith(mes)), bonusMes, missoesPagasNoMes(missoes, mes));
   const ordenado = [...P].filter(([id]) => ativos.has(id)).map(([id, v]) => [id, v.total]).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]);
-  const niveisMes = await store.niveisDoMes(mes);
   const top = ordenado.slice(0, 5).map(([id, p]) => pessoa(id, { pos: 1 + ordenado.filter(x => x[1] > p).length, pontos: p, nivel: { nome: nivelDe(p, niveisMes).atual.nome, cor: nivelDe(p, niveisMes).atual.cor } }));
 
   const datas = [...new Set(todas.map(e => e.data))].sort();
@@ -181,8 +181,11 @@ async function painelRanking(store, mes, semPremiacao) {
     .map(([id, a, b]) => pessoa(id, { delta: r1(a - b) }))
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
-  const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, ...(semPremiacao ? {} : { premiacao: await premiacao(store, mes, pos => ordenado.filter(([, p]) => 1 + ordenado.filter(x => x[1] > p).length === pos).map(([id, p]) => pessoa(id, { pontos: p }))) }), mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
+  const missao = missaoRecente(missoes, hojeStr, cfgHoje.indicadores.csat.meta);   // sem dados individuais
+  const [prem, mural, extras] = await Promise.all([
+    semPremiacao ? null : premiacao(store, mes, pos => ordenado.filter(([, p]) => 1 + ordenado.filter(x => x[1] > p).length === pos).map(([id, p]) => pessoa(id, { pontos: p }))),
+    muralPublico(store, hojeStr), missoesExtras(store, hojeStr)]);
+  return { mes, atualizadoEm: ultima || null, top, ...(semPremiacao ? {} : { premiacao: prem }), mural, ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };

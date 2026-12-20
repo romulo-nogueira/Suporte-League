@@ -96,19 +96,21 @@
   }
 
   /* ---------- modal de administração ---------- */
-  function abrirAdmin() {
+  /** Administrador: um único botão ("Meu perfil") abre este painel; a 1ª aba é o perfil e as demais são as ferramentas de controle. */
+  function abrirAdmin(user) {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['atend', 'Atendentes']];
+    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Painel de controle' },
-        h('div', { class: 'm-head' }, h('h2', {}, 'Painel de controle'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'btn', type: 'button', style: 'margin-left:auto', onclick: async () => { try { await api('POST', '/logout'); } catch (e) { /* sai mesmo assim */ } location.replace('/'); } }, '🚪 Sair'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
     document.addEventListener('keydown', onKey);
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
+      perfil: async root => { root.replaceChildren(perfilConteudo(user, fechar, () => location.reload())); },
       lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
     };
     function ir(id) {
@@ -118,7 +120,7 @@
       render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
     }
     document.body.append(ov);
-    ir('lanc');
+    ir('perfil');
   }
 
   /* ---------- mural do time: escrever e apagar os próprios recados (moderar = true: o administrador destaca e apaga qualquer um) ---------- */
@@ -158,9 +160,8 @@
       txt, h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-top:6px' }, cont, publicar), msg, lista);
   }
 
-  /* ---------- modal "Meu perfil": o próprio usuário troca avatar e senha ---------- */
-  function abrirPerfil(user, aoSalvar) {
-    const prevFocus = document.activeElement;
+  /** Conteúdo do "Meu perfil" (apelido, avatar, senha). Serve ao modal próprio e à aba do painel do administrador. */
+  function perfilConteudo(user, fechar, aoSalvar) {
     const P = { boneco: (user.avatar || {}).boneco || '', cor: (user.avatar || {}).cor || CORES[0] };
     const prev = h('div'), emojis = h('div', { class: 'emojis' }), cores = h('div', { class: 'cores' }), msg = h('p', { class: 'err', role: 'alert' });
     const atual = h('input', { type: 'password', autocomplete: 'current-password' });
@@ -168,8 +169,6 @@
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
     const trava = user.apelidoLiberaEm && !user.apelidoPedido ? user.apelidoLiberaEm.split('-').reverse().join('/') : '';   // apelido só troca depois do fim do mês
     const apel = h('input', { type: 'text', maxlength: '24', value: user.papel === 'admin' ? (user.apelido || '') : (user.apelidoPedido || ''), disabled: !!trava, placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
-    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
-    const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
       prev.replaceChildren(avatar({ nome: user.exibicao || user.nome, avatar: P }, 56));
       emojis.replaceChildren(h('button', { type: 'button', 'aria-pressed': String(!P.boneco), title: 'Iniciais', onclick: () => { P.boneco = ''; desenha(); } }, 'Aa'),
@@ -193,10 +192,7 @@
         fechar(); if (aoSalvar) aoSalvar();
       } catch (e) { msg.textContent = e.message; }
     }
-    const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
-        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
-        h('div', { class: 'm-body' },
+    const raiz = h('div', {},
           user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
             h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
             h('p', { class: 'muted', style: 'margin:4px 0 0' }, trava ? `🔒 Seu apelido só pode ser trocado a partir de ${trava}, depois do fim do mês.` : 'É o que aparece para o time no ranking. A supervisão aprova antes de valer. Depois de aprovado, só dá para trocar no mês seguinte.')) : '',
@@ -207,10 +203,21 @@
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
           h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
-          msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')))));
+          msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')));
+    desenha();
+    return raiz;
+  }
+  /* ---------- modal "Meu perfil": o próprio usuário troca apelido, avatar e senha ---------- */
+  function abrirPerfil(user, aoSalvar) {
+    const prevFocus = document.activeElement;
+    const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
+    const onKey = e => { if (e.key === 'Escape') fechar(); };
+    const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil', style: 'max-width:560px' },
+        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')),
+        h('div', { class: 'm-body' }, perfilConteudo(user, fechar, aoSalvar))));
     document.addEventListener('keydown', onKey);
     document.body.append(ov);
-    desenha();
   }
 
   /* ----- importação da base do IXC: registros e FCR de cada pessoa por dia ----- */
@@ -829,9 +836,8 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     const sair = h('button', { class: 'btn', title: nomeSair, 'aria-label': nomeSair, onclick: async () => { await api('POST', '/logout'); location.replace('/'); } }, rot('🚪', nomeSair));
     // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },
-      user && user.papel === 'admin' ? h('button', { class: 'btn primary', title: 'Painel de controle', 'aria-label': 'Painel de controle', onclick: abrirAdmin }, rot('⚙️', 'Painel de controle')) : minhaArea,
-      user && user.papel === 'admin' ? h('button', { class: 'btn', title: 'Meu perfil (apelido e avatar)', 'aria-label': 'Meu perfil', onclick: () => abrirPerfil(user, () => location.reload()) }, rot('✏️', 'Meu perfil')) : '',
-      user ? sair : ''));
+      user && user.papel === 'admin' ? h('button', { class: 'btn primary', title: 'Meu perfil e painel de controle', 'aria-label': 'Meu perfil', onclick: () => abrirAdmin(user) }, rot('👤', 'Meu perfil')) : minhaArea,
+      user && user.papel !== 'admin' ? sair : ''));
   }
   api('GET', '/me').then(r => {
     if ($app) return r.user ? telaInicial(r.user) : telaLogin();
