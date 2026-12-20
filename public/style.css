@@ -566,3 +566,82 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
 @media (max-width: 760px) { .modal.lat .split { grid-template-columns: 1fr; } }
 .overlay:has(> .modal.lat) { padding: 6px; }
 .modal.lat { height: calc(100dvh - 12px); }
+
+/* ====== polimento visual do painel do administrador ====== */
+@keyframes surge { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
+.overlay:has(> .modal.lat) { background: radial-gradient(1200px 600px at 20% 0%, rgba(31, 111, 235, .22), transparent 60%), rgba(8, 16, 28, .66); backdrop-filter: blur(3px); }
+.modal.lat { animation: surge .28s cubic-bezier(.2, .8, .2, 1); border-radius: 16px; overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent); }
+.modal.lat .m-head { background: linear-gradient(90deg, var(--navy), color-mix(in srgb, var(--navy) 70%, var(--accent))); color: #fff; border-bottom: 0; position: relative; }
+.modal.lat .m-head::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #1F6FEB, #7A5CE0, #E08A00, #1FA463); }
+.modal.lat .m-head h2 { color: #fff; letter-spacing: .01em; }
+.modal.lat .m-head .btn { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .28); transition: background .18s, transform .18s; }
+.modal.lat .m-head .btn:hover { background: rgba(255, 255, 255, .24); transform: translateY(-1px); }
+.modal.lat .m-head .x { color: #fff; opacity: .8; transition: opacity .18s, transform .18s; }
+.modal.lat .m-head .x:hover { opacity: 1; transform: rotate(90deg); }
+
+/* menu lateral: cartão do perfil, grupos e itens com hover */
+.m-lateral { background: var(--card); gap: 2px; }
+.nav-eu { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 4px; border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--card)), color-mix(in srgb, #7A5CE0 14%, var(--card))); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line)); }
+.nav-eu b { display: block; font-size: 13.5px; } .nav-eu small { color: var(--muted); font-size: 11.5px; }
+.nav-grupo { font-size: 10.5px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); opacity: .8; padding: 10px 10px 3px; }
+.modal.lat .m-lateral button { transition: background .16s, color .16s, transform .16s, box-shadow .16s; }
+.modal.lat .m-lateral button span { transition: transform .18s; font-size: 15px; }
+.modal.lat .m-lateral button:hover { transform: translateX(3px); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.modal.lat .m-lateral button:hover span { transform: scale(1.2) rotate(-6deg); }
+.modal.lat .m-lateral button[aria-selected=true] { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, var(--card)), color-mix(in srgb, var(--accent) 6%, var(--card))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); transform: none; }
+
+/* conteúdo: cartões que sobem ao passar o mouse, entrada suave a cada aba */
+.modal.lat .m-body { background: var(--bg); }
+.modal.lat .m-body > * { animation: aparece .3s ease both; }
+.modal.lat .card { box-shadow: 0 1px 2px rgba(10, 30, 60, .05); transition: transform .2s, box-shadow .2s, border-color .2s; }
+.modal.lat .card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(10, 30, 60, .12); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.modal.lat .kpi { border-top: 3px solid var(--k, var(--accent)); position: relative; overflow: hidden; }
+.modal.lat .kpi::after { content: ''; position: absolute; right: -18px; top: -18px; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--k, var(--accent)) 22%, transparent), transparent 70%); pointer-events: none; transition: transform .3s; }
+.modal.lat .kpi:hover::after { transform: scale(1.5); }
+.modal.lat .kpis > .kpi:nth-child(6n+1) { --k: #1F6FEB; } .modal.lat .kpis > .kpi:nth-child(6n+2) { --k: #7A5CE0; } .modal.lat .kpis > .kpi:nth-child(6n+3) { --k: #1FA463; }
+.modal.lat .kpis > .kpi:nth-child(6n+4) { --k: #E08A00; } .modal.lat .kpis > .kpi:nth-child(6n+5) { --k: #D9534F; } .modal.lat .kpis > .kpi:nth-child(6n) { --k: #18A0B8; }
+.modal.lat .kpi .big { background: linear-gradient(135deg, var(--ink), color-mix(in srgb, var(--k, var(--accent)) 70%, var(--ink))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.modal.lat .sec { display: flex; align-items: center; gap: 8px; }
+.modal.lat .sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+
+/* tabelas: cabeçalho fixo, listras e linha em destaque no hover */
+.modal.lat table { border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.modal.lat th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 7%, var(--soft)); border-bottom: 1px solid var(--line); font-size: 11.5px; letter-spacing: 0; white-space: nowrap; }
+.modal.lat tbody tr { transition: background .12s; }
+.modal.lat tbody tr:nth-child(even) { background: color-mix(in srgb, var(--soft) 70%, transparent); }
+.modal.lat tbody tr:hover { background: color-mix(in srgb, var(--accent) 11%, var(--card)); box-shadow: inset 3px 0 0 var(--accent); }
+.modal.lat td { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.modal.lat table[class*="ord"] th, .modal.lat th[role=button], .modal.lat th[style*="cursor"] { cursor: pointer; }
+.modal.lat th:hover { color: var(--accent); }
+
+/* listas, botões e campos */
+.modal.lat .lista button { transition: background .14s, transform .14s, border-color .14s; }
+.modal.lat .lista button:hover { transform: translateX(2px); background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.modal.lat .lista button[aria-current=true] { box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 25%, transparent); }
+.modal.lat .btn { transition: transform .15s, box-shadow .15s, background .15s, border-color .15s; }
+.modal.lat .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(10, 30, 60, .14); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.modal.lat .btn:active { transform: translateY(0); box-shadow: none; }
+.modal.lat .btn.primary { background: linear-gradient(135deg, #2F7FF5, #1F5FD0); border-color: transparent; color: #fff; }
+.modal.lat .btn.primary:hover { background: linear-gradient(135deg, #4A91FF, #2466DD); box-shadow: 0 6px 16px rgba(31, 111, 235, .4); }
+.modal.lat input:focus, .modal.lat select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.modal.lat input, .modal.lat select { transition: border-color .15s, box-shadow .15s; }
+
+/* gráficos desenhados em SVG: respondem ao mouse */
+.modal.lat svg rect, .modal.lat svg circle { transition: opacity .15s, filter .15s; }
+.modal.lat svg rect:hover, .modal.lat svg circle:hover { filter: brightness(1.15) drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); }
+.modal.lat .barra .trilho > * { transition: filter .15s; } .modal.lat .barra:hover .trilho > * { filter: brightness(1.12); }
+.modal.lat .barra:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 6px; }
+
+/* Meu perfil: seções em painéis, avatar grande com brilho e hover nos bonecos */
+.modal.lat .psec { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(10, 30, 60, .05); transition: box-shadow .2s, border-color .2s; }
+.modal.lat .psec:hover { box-shadow: 0 8px 22px rgba(10, 30, 60, .1); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.prev-av { position: relative; padding: 6px; border-radius: 50%; isolation: isolate; box-shadow: 0 6px 18px rgba(31, 111, 235, .35); }
+.prev-av::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; background: conic-gradient(from 200deg, #1F6FEB, #7A5CE0, #E08A00, #1FA463, #1F6FEB); animation: gira-leve 8s linear infinite; }
+.prev-av > * { background: var(--card); border-radius: 50%; display: block; }
+@keyframes gira-leve { to { filter: hue-rotate(360deg); } }
+.emojis button.bn, .cores button { transition: transform .16s, box-shadow .16s; }
+.emojis button.bn:hover { transform: translateY(-3px) scale(1.12); box-shadow: 0 8px 16px rgba(0, 0, 0, .3); z-index: 1; position: relative; }
+.cores button:hover { transform: scale(1.25); box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+.emojis button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent), 0 6px 14px rgba(31, 111, 235, .4); }
+@media (prefers-reduced-motion: reduce) { .modal.lat, .modal.lat .m-body > *, .prev-av { animation: none; } .modal.lat * { transition: none !important; } }
