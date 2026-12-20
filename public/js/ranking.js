@@ -77,13 +77,21 @@
   }
 
   /* ---------- peças do painel ---------- */
+  /** Avatar do pódio inclina com o mouse/dedo (efeito de profundidade). Quem prefere menos movimento não vê. */
+  function inclina(el) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const mv = e => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; el.style.transform = `perspective(420px) rotateY(${(x * 28).toFixed(1)}deg) rotateX(${(-y * 28).toFixed(1)}deg) scale(1.06)`; };
+    el.addEventListener('pointermove', mv);
+    el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+  }
   function podio(top) {
     const ordem = [top[1], top[0], top[2]].filter(Boolean);   // 2º, 1º, 3º (com menos de 3 pessoas o pódio encolhe e fica centralizado)
     const medalha = { 1: '🥇', 2: '🥈', 3: '🥉' };
     const atraso = { 1: 0.9, 2: 0.4, 3: 0 };   // o 3º sobe primeiro; o 1º entra por último, com suspense
     return h('div', { class: 'podio n' + ordem.length }, ordem.map(p => {
       const lugar = Math.min(p.pos, 3), d = atraso[lugar];
-      const anel = h('span', { class: 'ring' + (lugar === 1 ? ' ouro' : ''), style: `--c:${p.nivel.cor}` }, avatar(p, lugar === 1 ? 92 : 72));
+      const anel = h('span', { class: 'ring ' + String(p.nivel.nome || '').toLowerCase() + (lugar === 1 ? ' ouro' : ''), style: `--c:${p.nivel.cor}` }, avatar(p, lugar === 1 ? 92 : 72));
+      inclina(anel);
       return h('div', { class: 'pdl p' + lugar, style: `--d:${d}s` },
         h('div', { class: 'pdl-topo' },
           lugar === 1 ? '' : h('div', { class: 'pdl-medalha', 'aria-hidden': 'true' }, medalha[lugar]),   // o 1º usa a coroa no lugar da medalha
