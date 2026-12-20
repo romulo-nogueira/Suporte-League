@@ -2,6 +2,7 @@
 /* Regras de negócio sobre o armazenamento. A persistência fica nos drivers (server/drivers):
  *   MONGODB_URI definida → MongoDB · caso contrário → arquivo JSON local (DATA_DIR/db.json). */
 const crypto = require('crypto');
+const { DIAS_BASE, niveisDoAjuste } = require('./gamificacao.js');
 const Scoring = require('../public/js/scoring.js');
 const Bonecos = require('../public/js/bonecos.js');
 
@@ -12,6 +13,7 @@ const bonecoDoEmoji = e => EMOJI_PARA_BONECO[e] || Bonecos.LISTA[Array.from(e).r
 const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const ICONES_PREMIO = ['🎁', '🏆', '💰', '🎫', '🍕', '🎮', '✈️', '🎧', '📱', '☕', '🎬', '🛍️'];
+const PREMIOS_MAX = 10;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Primeiro dia do mês seguinte a 'YYYY-MM' (quando o apelido volta a poder ser trocado). */
 const liberaApelido = mes => { const [a, m] = mes.split('-').map(Number); return m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`; };
@@ -356,27 +358,49 @@ class Store {
     return { ...res, dias: new Set(linhas.map(l => l.data)).size, pessoas: res.pessoas.size };
   }
 
-  /* ----- premiação do mês: o que cada colocação do pódio ganha ----- */
-  /** Valem os prêmios do mês pedido ou, se ele não tiver nenhum, os do último mês anterior que tiver (a premiação "continua"). */
+  /* ----- premiação do mês: prêmios por colocação (até 10), cada um pode ficar ativo ou desativado ----- */
+  /** Valem os prêmios do mês pedido ou, se ele não tiver nenhum, os do último mês anterior que tiver (a premiação "continua").
+   *  itens: todos os cadastrados (inclusive desativados), em ordem de colocação. */
   async premiosDoMes(mes) {
     const vig = (await this.d.listPremios()).filter(p => p.mes <= mes).sort((a, b) => b.mes.localeCompare(a.mes))[0];
-    const base = { 1: '🥇', 2: '🥈', 3: '🥉' };
-    return { definido: !!vig, desde: vig ? vig.mes : null, itens: [1, 2, 3].map(pos => ({ pos, icone: base[pos], titulo: '', descricao: '', ...((vig && vig.itens.find(i => i.pos === pos)) || {}) })) };
+    const itens = vig ? vig.itens.map(i => ({ pos: i.pos, icone: i.icone || ICONES_PREMIO[0], titulo: i.titulo || '', descricao: i.descricao || '', ativo: i.ativo !== false })).sort((a, b) => a.pos - b.pos) : [];
+    return { definido: !!vig, desde: vig ? vig.mes : null, itens };
   }
   async salvarPremios(mes, itens) {
     if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
-    if (!Array.isArray(itens) || itens.length > 3) return { erro: 'Informe até 3 prêmios.' };
+    if (!Array.isArray(itens) || itens.length > PREMIOS_MAX) return { erro: `Informe até ${PREMIOS_MAX} prêmios.` };
     const vistos = new Set(), lista = [];
     for (const i of itens) {
       const pos = Number(i && i.pos);
-      if (![1, 2, 3].includes(pos) || vistos.has(pos)) return { erro: 'Colocação inválida.' };
+      if (!Number.isInteger(pos) || pos < 1 || pos > PREMIOS_MAX) return { erro: `A colocação deve ficar entre 1 e ${PREMIOS_MAX}.` };
+      if (vistos.has(pos)) return { erro: `Há mais de um prêmio para o ${pos}º lugar. Deixe um por colocação.` };
       vistos.add(pos);
       const titulo = String(i.titulo || '').replace(/\s+/g, ' ').trim(), descricao = String(i.descricao || '').replace(/\s+/g, ' ').trim();
       if (Array.from(titulo).length > 40) return { erro: 'O nome do prêmio pode ter até 40 caracteres.' };
       if (Array.from(descricao).length > 120) return { erro: 'A descrição pode ter até 120 caracteres.' };
-      lista.push({ pos, icone: ICONES_PREMIO.includes(i.icone) ? i.icone : ICONES_PREMIO[0], titulo, descricao });
+      lista.push({ pos, icone: ICONES_PREMIO.includes(i.icone) ? i.icone : ICONES_PREMIO[0], titulo, descricao, ativo: i.ativo !== false });
     }
     await this.d.savePremio({ mes, itens: lista.sort((a, b) => a.pos - b.pos), atualizadoEm: new Date().toISOString() });
+    return { ok: true };
+  }
+
+  /* ----- níveis da temporada: ajuste pelos dias efetivamente apurados no mês ----- */
+  async ajusteNiveis(mes) {
+    const x = (await this.d.listNiveisMes()).find(y => y.mes === mes);
+    return { mes, dias: x && x.dias ? x.dias : null, base: x && x.base ? x.base : DIAS_BASE };
+  }
+  /** Níveis vigentes no mês (pontos mínimos já ajustados). */
+  async niveisDoMes(mes) { const a = await this.ajusteNiveis(mes); return niveisDoAjuste(a.dias ? a : null); }
+  /** Todos os meses que têm ajuste: Map mês → níveis (para as conquistas Ouro/Diamante). */
+  async niveisPorMes() { return new Map((await this.d.listNiveisMes()).filter(x => x.dias).map(x => [x.mes, niveisDoAjuste(x)])); }
+  /** dias vazio/null = remove o ajuste (níveis padrão). */
+  async salvarAjusteNiveis(mes, dias, base) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
+    const semAjuste = dias === null || dias === undefined || dias === '';
+    const d = Number(dias), b = base === undefined || base === null || base === '' ? DIAS_BASE : Number(base);
+    if (!semAjuste && (!Number.isInteger(d) || d < 1 || d > 31)) return { erro: 'Os dias apurados devem ficar entre 1 e 31.' };
+    if (!Number.isInteger(b) || b < 5 || b > 31) return { erro: 'Os dias de um mês completo devem ficar entre 5 e 31.' };
+    await this.d.saveNiveisMes({ mes, dias: semAjuste ? null : d, base: b, atualizadoEm: new Date().toISOString() });
     return { ok: true };
   }
 
@@ -481,4 +505,4 @@ class Store {
   }
 }
 
-module.exports = { Store, ICONES_PREMIO, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };
+module.exports = { Store, ICONES_PREMIO, PREMIOS_MAX, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };

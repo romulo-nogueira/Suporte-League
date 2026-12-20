@@ -188,7 +188,7 @@
         h('p', { class: 'muted rk-nota' }, 'Só pontos: os indicadores de cada pessoa ficam na área individual.')),
       !d.top.length ? h('div', { class: 'card entra', style: 'text-align:center;padding:48px' }, h('h2', {}, '🚀 A temporada está começando'), h('p', { class: 'muted' }, 'Assim que os primeiros resultados forem lançados, o ranking aparece aqui.')) : h('div', {},
         podio(d.top),
-        window.Premiacao.cartao(d.premiacao, { avatar, top: d.top, entra: '1.1s' }),
+        window.Premiacao.cartao(d.premiacao, { avatar, entra: '1.1s' }),
         resto.length ? h('div', { class: 'card rk-lista' }, resto.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:1.3s` }, h('b', { class: 'pos' }, p.pos + 'º'), avatar(p, 40), h('span', { class: 'nm' }, p.nome), h('span', { class: 'nv', style: `color:${p.nivel.cor}` }, '◆ ' + p.nivel.nome), h('b', {}, nf(p.pontos) + ' pts')))) : '',
         esteira(d.ontem)),
       h('div', { class: 'rk-duas' },

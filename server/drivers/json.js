@@ -14,6 +14,7 @@ class JsonDriver {
     if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
     if (!this.db.missoes) this.db.missoes = [];   // ... e antes das missões extras
     if (!this.db.comentarios) this.db.comentarios = [];   // ... e do mural
+    if (!this.db.niveisMes) this.db.niveisMes = [];   // ... e do ajuste dos níveis por mês
     if (!this.db.premios) this.db.premios = [];   // ... e da premiação mensal
     if (!this.db.ixc) this.db.ixc = [];   // ... e da importação da base do IXC
     this._save();
@@ -108,7 +109,15 @@ class JsonDriver {
     this._save();
   }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [], premios: [] }; this._save(); }
+  /** Ajuste dos níveis por mês: { mes, dias (null = sem ajuste), base, atualizadoEm } */
+  async listNiveisMes() { return this.db.niveisMes.map(x => ({ ...x })); }
+  async saveNiveisMes(x) {
+    const i = this.db.niveisMes.findIndex(y => y.mes === x.mes);
+    if (i >= 0) this.db.niveisMes[i] = x; else this.db.niveisMes.push(x);
+    this._save();
+  }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [], premios: [], niveisMes: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;
