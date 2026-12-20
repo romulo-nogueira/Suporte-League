@@ -266,6 +266,15 @@ class Store {
         else novo.apelidoPedido = v.apelido;
       }
     }
+    if (d.apelido !== undefined && u.papel === 'admin') {   // o admin define o próprio apelido direto (sem aprovação nem trava) para comentar no mural
+      if (!String(d.apelido).trim()) delete novo.apelido;
+      else {
+        const v = this._apelidoValido(d.apelido);
+        if (v.erro) return { erro: v.erro };
+        if (v.apelido.toLowerCase() !== (u.apelido || '').toLowerCase() && await this._apelidoEmUso(v.apelido, u.id)) return { erro: 'Este apelido já está em uso (ou aguardando aprovação). Escolha outro.' };
+        novo.apelido = v.apelido;
+      }
+    }
     if (d.novaSenha) {
       if (!await confereSenhaAsync(String(d.senhaAtual || ''), u)) return { erro: 'A senha atual não confere.', senha: true };
       if (String(d.novaSenha).length < SENHA_MIN[u.papel]) return { erro: msgSenha(u.papel).replace('A senha', 'A nova senha') };

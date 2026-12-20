@@ -90,6 +90,15 @@ const Scoring = require('../public/js/scoring.js');
   const jp = await s.userByLogin('jpedro');
   assert.ok((await s.atualizarPerfil(jp.id, { apelido: 'aninha' })).erro, 'apelido pedido por outra pessoa não pode repetir');
   assert.ok((await s.moderarApelido(ana.id, 'aprovar')).user.exibicao === 'Aninha', 'aprovado: passa a aparecer');
+  // admin: define o próprio apelido na hora (sem aprovação) e ele assina os comentários
+  const adm0 = (await s.criarUsuario({ nome: 'Chefe Real', usuario: 'chefe0', senha: 'segredo1234' }, 'admin')).user;
+  assert.strictEqual(s.exibicao(adm0), 'Chefe Real');
+  assert.ok((await s.atualizarPerfil(adm0.id, { apelido: 'aninha' })).erro, 'admin não pode repetir apelido de outra pessoa');
+  assert.strictEqual((await s.atualizarPerfil(adm0.id, { apelido: 'Coach' })).user.exibicao, 'Coach', 'vale na hora');
+  assert.strictEqual((await s.atualizarPerfil(adm0.id, { apelido: 'Coach 2' })).user.exibicao, 'Coach 2', 'admin troca quando quiser (sem trava)');
+  assert.strictEqual((await s.criarComentario(await s.userById(adm0.id), 'oi time')).comentario.texto, 'oi time');
+  assert.strictEqual((await s.listarComentarios()).find(c => c.texto === 'oi time').autor.nome, 'Coach 2');
+  assert.strictEqual(s.exibicao((await s.atualizarPerfil(adm0.id, { apelido: '' })).user), 'Chefe Real', 'em branco volta ao nome');
   // trava: apelido aprovado só muda depois do fim do mês
   const trav = await s.atualizarPerfil(ana.id, { apelido: 'Aninha Pro' });
   assert.ok(trav.erro && /a partir de/.test(trav.erro), 'trocar no mesmo mês é bloqueado');

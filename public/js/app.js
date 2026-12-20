@@ -167,7 +167,7 @@
     const nova = h('input', { type: 'password', autocomplete: 'new-password', placeholder: user.papel === 'admin' ? 'mínimo 10 caracteres' : 'mínimo 8 caracteres' });
     const repete = h('input', { type: 'password', autocomplete: 'new-password' });
     const trava = user.apelidoLiberaEm && !user.apelidoPedido ? user.apelidoLiberaEm.split('-').reverse().join('/') : '';   // apelido só troca depois do fim do mês
-    const apel = h('input', { type: 'text', maxlength: '24', value: user.apelidoPedido || '', disabled: !!trava, placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
+    const apel = h('input', { type: 'text', maxlength: '24', value: user.papel === 'admin' ? (user.apelido || '') : (user.apelidoPedido || ''), disabled: !!trava, placeholder: user.apelido ? 'Ex.: ' + user.apelido : 'Ex.: Thigas' });
     const fechar = () => { ov.remove(); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     function desenha() {
@@ -180,6 +180,7 @@
       msg.textContent = '';
       const dados = { avatar: { boneco: P.boneco, cor: P.cor } };
       if (user.papel === 'atendente' && !trava && apel.value.trim() !== (user.apelidoPedido || '')) dados.apelido = apel.value;
+      if (user.papel === 'admin' && apel.value.trim() !== (user.apelido || '')) dados.apelido = apel.value;
       if (atual.value || nova.value || repete.value) {
         if (!atual.value) { msg.textContent = 'Informe a senha atual para trocar a senha.'; return; }
         if (nova.value !== repete.value) { msg.textContent = 'A confirmação não é igual à nova senha.'; return; }
@@ -199,7 +200,10 @@
           user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
             h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
             h('p', { class: 'muted', style: 'margin:4px 0 0' }, trava ? `🔒 Seu apelido só pode ser trocado a partir de ${trava}, depois do fim do mês.` : 'É o que aparece para o time no ranking. A supervisão aprova antes de valer. Depois de aprovado, só dá para trocar no mês seguinte.')) : '',
-          h('div', { class: 'sec', style: user.papel === 'atendente' ? '' : 'margin-top:0' }, 'Avatar'),
+          user.papel === 'admin' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
+            h('label', { class: 'f' }, 'Seu apelido', apel),
+            h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'É o nome que aparece nos seus comentários no mural. Vale na hora e você pode trocar quando quiser. Em branco, aparece o nome do cadastro.')) : '',
+          h('div', { class: 'sec', style: user.papel === 'atendente' || user.papel === 'admin' ? '' : 'margin-top:0' }, 'Avatar'),
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
           h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
@@ -826,6 +830,7 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     // visitante: só "Minha área" (lá faz o login); administrador: painel de controle; atendente: a própria área
     document.body.append(h('div', { class: 'rk-admin' },
       user && user.papel === 'admin' ? h('button', { class: 'btn primary', title: 'Painel de controle', 'aria-label': 'Painel de controle', onclick: abrirAdmin }, rot('⚙️', 'Painel de controle')) : minhaArea,
+      user && user.papel === 'admin' ? h('button', { class: 'btn', title: 'Meu perfil (apelido e avatar)', 'aria-label': 'Meu perfil', onclick: () => abrirPerfil(user, () => location.reload()) }, rot('✏️', 'Meu perfil')) : '',
       user ? sair : ''));
   }
   api('GET', '/me').then(r => {
