@@ -7,6 +7,7 @@
  *   comentarios  _id = id · userId · texto · destaque · criadoEm (mural do time)
  *   ixc      _id = "YYYY-MM-DD|userId" · data · userId · registros · semOs · fcr · importadoEm (base do IXC importada)
  *   premios  _id = "YYYY-MM" (mês em que a premiação passa a valer) · mes · itens [{ pos, icone, titulo, descricao }] · atualizadoEm
+ *   acessos     _id = "YYYY-MM" · mes · dias { "YYYY-MM-DD": { acessos, anon, usuarios { id: n } } } · ultimo { id: ISO } (acessos à plataforma)
  *   niveis_mes  _id = "YYYY-MM" · mes · dias (apurados no mês; null = sem ajuste) · base · atualizadoEm (ajuste dos níveis da temporada)
  *   entries  _id = "YYYY-MM-DD|userId" · data · userId · tmaSeg · notas · fcr · atend (volume OPA) · registros (IXC) · pontos · total ...
  * Índices: users.usuario (único), entries.data, entries.(userId, data). */
@@ -25,7 +26,7 @@ class MongoDriver {
     try { await this.client.connect(); }
     catch (e) { throw new Error('Não consegui conectar ao MongoDB: ' + e.message + '. Confira MONGODB_URI, a senha do usuário do banco e se o "Network Access" do Atlas libera o IP do servidor.'); }
     this.db = this.client.db(this.dbName);
-    this.U = this.db.collection('users'); this.C = this.db.collection('configs'); this.E = this.db.collection('entries'); this.B = this.db.collection('bonus'); this.M = this.db.collection('missoes'); this.K = this.db.collection('comentarios'); this.X = this.db.collection('ixc'); this.P = this.db.collection('premios'); this.N = this.db.collection('niveis_mes');
+    this.U = this.db.collection('users'); this.C = this.db.collection('configs'); this.E = this.db.collection('entries'); this.B = this.db.collection('bonus'); this.M = this.db.collection('missoes'); this.K = this.db.collection('comentarios'); this.X = this.db.collection('ixc'); this.P = this.db.collection('premios'); this.N = this.db.collection('niveis_mes'); this.A = this.db.collection('acessos');
     await this.U.createIndex({ usuario: 1 }, { unique: true });
     await this.E.createIndex({ data: 1 });
     await this.E.createIndex({ userId: 1, data: 1 });
@@ -83,6 +84,8 @@ class MongoDriver {
   async saveIxc(r) { await this.X.replaceOne({ _id: r.data + '|' + r.userId }, { ...r, _id: r.data + '|' + r.userId }, { upsert: true }); }
   async deleteIxc(data, userId) { await this.X.deleteOne({ _id: data + '|' + userId }); }
 
+  async getAcessos(mes) { return this.A.findOne({ _id: mes }, SEM_ID); }
+  async saveAcessos(x) { await this.A.replaceOne({ _id: x.mes }, { ...x, _id: x.mes }, { upsert: true }); }
   async listNiveisMes() { return this.N.find({}, SEM_ID).toArray(); }
   async saveNiveisMes(x) { await this.N.replaceOne({ _id: x.mes }, { ...x, _id: x.mes }, { upsert: true }); }
 
@@ -92,7 +95,7 @@ class MongoDriver {
   /** Só para testes: apaga tudo. Recusa bancos cujo nome não termine em "_teste". */
   async dropAll() {
     if (!/_teste$/.test(this.dbName)) throw new Error('dropAll só é permitido em bancos com nome terminando em "_teste".');
-    await Promise.all([this.U.deleteMany({}), this.C.deleteMany({}), this.E.deleteMany({}), this.B.deleteMany({}), this.M.deleteMany({}), this.K.deleteMany({}), this.X.deleteMany({}), this.P.deleteMany({}), this.N.deleteMany({})]);
+    await Promise.all([this.U.deleteMany({}), this.C.deleteMany({}), this.E.deleteMany({}), this.B.deleteMany({}), this.M.deleteMany({}), this.K.deleteMany({}), this.X.deleteMany({}), this.P.deleteMany({}), this.N.deleteMany({}), this.A.deleteMany({})]);
   }
 }
 

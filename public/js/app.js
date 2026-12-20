@@ -54,7 +54,7 @@
     $app.replaceChildren(h('div', { class: 'login' }, h('form', {
       onsubmit: async ev => {
         ev.preventDefault(); msg.textContent = ''; btn.disabled = true;
-        try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); if (window.Tema) window.Tema.usuario(r.user); telaInicial(r.user); }
+        try { const r = await api('POST', '/login', { usuario: usuario.value, senha: senha.value }); if (window.Tema) window.Tema.usuario(r.user); batePresenca(); telaInicial(r.user); }
         catch (e) { msg.textContent = e.message; btn.disabled = false; }
       }
     }, h('h1', { class: 'logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('p', { class: 'muted' }, 'Entre com seu usuário e senha.'),
@@ -99,7 +99,7 @@
   /** Administrador: um único botão ("Meu perfil") abre este painel; a 1ª aba é o perfil e as demais são as ferramentas de controle. */
   function abrirAdmin(user) {
     const prevFocus = document.activeElement;
-    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['atend', 'Atendentes']];
+    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -111,7 +111,7 @@
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
       perfil: async root => { root.replaceChildren(perfilConteudo(user, fechar, () => location.reload())); },
-      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
+      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, acessos: abaAcessos, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
@@ -203,6 +203,7 @@
           h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
           h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
           h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
+          user.papel === 'atendente' ? h('p', { class: 'muted', style: 'font-size:12px;margin:12px 0 0' }, 'ℹ️ A supervisão vê quando você acessou a plataforma (último acesso e dias de uso).') : '',
           msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')));
     desenha();
     return raiz;
@@ -292,6 +293,53 @@
   }
 
   /* ----- premiação do mês: prêmios por colocação (até 10), cada um com chave de ativação ----- */
+  /* ---------- aba "Acessos": quem está online, quantos acessos e o uso por pessoa ---------- */
+  async function abaAcessos(root) {
+    let mes = hoje().slice(0, 7), timer = null;
+    const box = h('div');
+    const quando = iso => {
+      if (!iso) return 'nunca acessou';
+      const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+      if (min < 2) return 'agora há pouco'; if (min < 60) return 'há ' + min + ' min';
+      const d = new Date(iso), h0 = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      return Date.parse(iso) >= new Date().setHours(0, 0, 0, 0) ? 'hoje ' + h0 : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h0;
+    };
+    const visto = seg => seg < 90 ? 'agora' : 'há ' + Math.round(seg / 60) + ' min';
+    async function carrega() {
+      const d = await api('GET', '/admin/acessos?mes=' + mes);
+      const kpi = (t, v, ex) => h('div', { class: 'card kpi' }, h('div', { class: 'muted' }, t), h('div', { class: 'big' }, String(v)), h('div', { class: 'muted', style: 'font-size:12px' }, ex || ''));
+      const max = Math.max(1, ...d.porDia.map(x => x.acessos));
+      const barras = d.porDia.length ? h('div', { style: 'display:flex;align-items:flex-end;gap:4px;height:110px;padding:8px 2px 0;overflow-x:auto', role: 'img', 'aria-label': 'Acessos por dia' },
+        d.porDia.map(x => h('div', { style: 'flex:0 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%', title: `${x.data.split('-').reverse().join('/')}: ${x.acessos} acesso(s), ${x.pessoas} pessoa(s) logada(s), ${x.visitantes} visitante(s)` },
+          h('span', { style: 'font-size:10px;color:var(--muted)' }, String(x.acessos)),
+          h('div', { style: `width:100%;border-radius:4px 4px 0 0;background:var(--accent);height:${Math.max(4, Math.round(x.acessos / max * 78))}px` }),
+          h('span', { style: 'font-size:10px;color:var(--muted)' }, x.data.slice(8))))) : h('p', { class: 'muted' }, 'Ainda não há acessos registrados neste mês.');
+      const linhaOn = p => h('div', { class: 'row', style: 'align-items:center;gap:10px;padding:6px 0' }, avatar({ nome: p.nome, exibicao: p.nome, avatar: p.avatar }, 34),
+        h('b', {}, p.nome), p.papel === 'admin' ? h('span', { class: 'tag' }, 'supervisão') : (p.real && p.real !== p.nome ? h('span', { class: 'muted' }, p.real) : ''), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--good)' }, '● ' + visto(p.visto)));
+      const pessoas = [...d.pessoas].sort((a, b) => (b.ultimo || '').localeCompare(a.ultimo || '') || a.nome.localeCompare(b.nome, 'pt-BR'));
+      box.replaceChildren(
+        h('div', { class: 'row', style: 'align-items:center;gap:10px;margin-bottom:10px' }, h('label', { class: 'f', style: 'margin:0' }, 'Mês ', h('input', { type: 'month', value: mes, 'aria-label': 'Mês', onchange: async e => { if (e.target.value) { mes = e.target.value; try { await carrega(); } catch (er) { toast(er.message); } } } })),
+          h('span', { class: 'muted', style: 'font-size:12px' }, 'Atualiza sozinho a cada 30 segundos.')),
+        h('div', { class: 'kpis' },
+          kpi('Online agora', d.online.length, d.online.length === 1 ? 'pessoa logada' : 'pessoas logadas'),
+          kpi('Visitantes sem login', d.visitantesOnline, 'TV e links abertos agora'),
+          kpi('Acessos hoje', d.hoje.acessos, d.hoje.pessoas + ' pessoa(s) logada(s) · ' + d.hoje.visitantes + ' visitante(s)'),
+          kpi('Acessos no mês', d.total, 'desde o dia 1º')),
+        h('div', { class: 'sec' }, 'Quem está online agora'),
+        d.online.length ? h('div', {}, d.online.map(linhaOn)) : h('p', { class: 'muted' }, 'Ninguém logado neste momento.'),
+        h('div', { class: 'sec' }, 'Acessos por dia'), barras,
+        h('div', { class: 'sec' }, 'Uso por atendente'),
+        h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, 'Acesso = abrir a plataforma (uma vez por aba aberta). Quem aparece como “nunca acessou” ainda não entrou neste mês.'),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl-esq' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Atendente'), h('th', {}, 'Último acesso'), h('th', { class: 'dir' }, 'Dias no mês'), h('th', { class: 'dir' }, 'Acessos'))),
+          h('tbody', {}, pessoas.map(p => h('tr', {}, h('td', {}, h('div', { class: 'row', style: 'align-items:center;gap:8px' }, avatar({ nome: p.nome, exibicao: p.nome, avatar: p.avatar }, 26), h('span', {}, p.nome, p.real && p.real !== p.nome ? h('span', { class: 'muted', style: 'display:block;font-size:.8em' }, p.real) : ''))),
+            h('td', { style: p.ultimo ? '' : 'color:var(--bad)' }, quando(p.ultimo)), h('td', { class: 'dir' }, String(p.dias)), h('td', { class: 'dir' }, String(p.acessos))))))));
+    }
+    await carrega();
+    root.replaceChildren(box);
+    timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); carrega().catch(() => {}); }, 30000);
+  }
+
   async function abaPremios(root) {
     let mes = hoje().slice(0, 7), itens = [], info = null;
     async function carregar() {
@@ -835,6 +883,18 @@ Para só tirar do ranking, desmarque "Ativo" em vez de excluir.`)) return;
     root.replaceChildren(h('p', { class: 'muted', style: 'margin-bottom:10px' }, 'Missões extras aparecem no card “Missão do time”, junto com a missão automática de CSAT. Ao marcar como cumprida, cada atendente ativo ganha o bônus.'), h('div', { class: 'split' }, f.lista, f.form));
     desenhaLista(); desenhaForm();
   }
+
+  /* ---------- presença: avisa o servidor que a página está aberta (para a aba "Acessos" do administrador) ---------- */
+  let cidPresenca = '';
+  function batePresenca() {
+    try {
+      if (!cidPresenca) { cidPresenca = sessionStorage.getItem('sl_cid') || Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('sl_cid', cidPresenca); }
+      fetch('/api/presenca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid: cidPresenca }), keepalive: true }).catch(() => {});
+    } catch (e) { /* sem presença: o site funciona igual */ }
+  }
+  batePresenca();
+  setInterval(() => { if (!document.hidden) batePresenca(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) batePresenca(); });
 
   /* ---------- início ---------- */
   /* No painel de ranking (sem #app): quem é administrador ganha os botões de administração e de sair. */
