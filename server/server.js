@@ -7,7 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { Store, confereSenhaAsync, hoje } = require('./store.js');
+const { Store, ICONES_PREMIO, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
 const { painelGerencial } = require('./gerencial.js');
 
@@ -286,6 +286,16 @@ async function api(req, res, url) {
     }
 
     if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
+    if (rota === 'GET /api/admin/premios') {
+      const mes = validaMes(url);
+      return json(res, 200, { mes, ...(await store.premiosDoMes(mes)), icones: ICONES_PREMIO });
+    }
+    if (rota === 'PUT /api/admin/premios') {
+      const b = await corpo(req);
+      const r = await store.salvarPremios(String(b.mes || ''), b.itens);
+      if (r.erro) throw erro(400, r.erro);
+      return json(res, 200, r);
+    }
     if (rota === 'POST /api/admin/ixc/importar') {
       const b = await corpo(req);
       const r = await store.importarIxc(b.linhas, b.vinculos);

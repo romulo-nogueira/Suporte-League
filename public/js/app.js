@@ -98,7 +98,7 @@
   /* ---------- modal de administração ---------- */
   function abrirAdmin() {
     const prevFocus = document.activeElement;
-    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['mural', 'Mural'], ['atend', 'Atendentes']];
+    const abas = [['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-tabs', role: 'tablist' });
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
@@ -109,7 +109,7 @@
     document.addEventListener('keydown', onKey);
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
-      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
+      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, atend: abaAtendentes
     };
     function ir(id) {
       tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': String(k === id), onclick: () => ir(k) }, t)));
@@ -278,6 +278,36 @@
       h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Importar a base do IXC')),
       h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Escolha o CSV exportado do IXC. O sistema conta, por colaborador e por dia, os registros feitos e o FCR, calculado assim: FCR = (registros − OS) ÷ registros × 100, ou seja, a porcentagem dos registros que não viraram OS. O arquivo é lido no seu navegador; só os totais são enviados. Nada é apagado.'),
       arq, h('div', { style: 'margin-top:12px' }, msg), area);
+  }
+
+  /* ----- premiação do mês: o que cada colocação do pódio ganha ----- */
+  async function abaPremios(root) {
+    let mes = hoje().slice(0, 7);
+    async function desenha() {
+      const d = await api('GET', '/admin/premios?mes=' + mes);
+      const campos = d.itens.map(i => ({ pos: i.pos, icone: i.icone, titulo: h('input', { type: 'text', maxlength: '40', value: i.titulo, placeholder: 'Ex.: Vale-presente de R$ 100' }), descricao: h('input', { type: 'text', maxlength: '120', value: i.descricao, placeholder: 'Ex.: Para usar onde quiser' }), botoes: null }));
+      const msg = h('p', { class: 'err', role: 'alert' });
+      const nomes = { 1: '🥇 1º lugar', 2: '🥈 2º lugar', 3: '🥉 3º lugar' };
+      const cartoes = campos.map(c => {
+        const ico = h('span', { style: 'font-size:34px' }, c.icone);
+        const grade = h('div', { class: 'emojis' }, d.icones.map(e => h('button', { type: 'button', class: 'bn', 'aria-pressed': String(c.icone === e), 'aria-label': 'Ícone ' + e, style: 'font-size:20px', onclick: () => { c.icone = e; ico.textContent = e; grade.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === e))); } }, e)));
+        return h('div', { class: 'card', style: 'padding:14px' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, nomes[c.pos]), ico),
+          h('label', { class: 'f' }, 'Nome do prêmio', c.titulo), h('label', { class: 'f' }, 'Descrição (opcional)', c.descricao), h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, 'Ícone'), grade);
+      });
+      const salvar = async () => {
+        msg.textContent = '';
+        try { await api('PUT', '/admin/premios', { mes, itens: campos.map(c => ({ pos: c.pos, icone: c.icone, titulo: c.titulo.value, descricao: c.descricao.value })) }); toast('Premiação salva.'); window.dispatchEvent(new Event('ranking:atualizar')); await desenha(); }
+        catch (e) { msg.textContent = e.message; }
+      };
+      const inp = h('input', { type: 'month', value: mes, 'aria-label': 'Mês', onchange: () => { if (inp.value) { mes = inp.value; desenha().catch(e => toast(e.message)); } } });
+      root.replaceChildren(
+        h('p', { style: 'margin:0 0 6px' }, h('b', {}, 'Premiação do pódio')),
+        h('p', { class: 'muted', style: 'margin:0 0 10px' }, 'Defina o que o 1º, o 2º e o 3º lugar ganham. Aparece no ranking (com contagem regressiva da temporada e hall da fama) e na área de cada atendente, que vê quanto falta para entrar no pódio. O que você salvar vale para este mês e para os seguintes, até você mudar.'),
+        h('div', { class: 'row', style: 'align-items:end;gap:12px;margin-bottom:12px;flex-wrap:wrap' }, h('label', { class: 'f', style: 'margin:0;max-width:190px' }, 'A partir de', inp), d.definido ? h('span', { class: 'muted' }, d.desde === mes ? 'Premiação definida para este mês.' : `Valendo a premiação de ${d.desde.split('-').reverse().join('/')}. Salvar cria uma nova a partir deste mês.`) : h('span', { class: 'muted' }, 'Ainda não há prêmios definidos.')),
+        h('div', { class: 'grid-dash', style: 'margin-top:0' }, cartoes), msg,
+        h('div', { class: 'row end', style: 'margin-top:12px' }, h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar premiação')));
+    }
+    await desenha();
   }
 
   /* ----- aba 1: lançamento ----- */

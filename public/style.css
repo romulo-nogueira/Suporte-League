@@ -449,3 +449,39 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
 .hbar .fill { display: block; height: 100%; border-radius: 6px; }
 .hbar .marca { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--warn); }
 .hbar .qtd { text-align: right; font-weight: 650; }
+
+/* premiação do mês */
+.premiacao { margin: 14px 0; }
+.premiacao h2 { margin-bottom: 8px; }
+.prem-prazo { display: grid; gap: 8px; }
+.prem-selo { justify-self: start; font-weight: 700; font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); animation: pulsoPts 2.4s ease-in-out infinite; }
+.prem-selo.fim { background: var(--info-bg); color: var(--accent); animation: none; }
+.prem-barra { display: block; height: 8px; border-radius: 6px; background: var(--soft); overflow: hidden; }
+.prem-barra > i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #F5B700, #FF7A1A, #E5398A); background-size: 200% 100%; animation: brilhoTitulo 4s linear infinite; }
+.prem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+.prem-item { position: relative; text-align: center; padding: 16px 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--soft); display: grid; gap: 4px; justify-items: center; overflow: hidden; }
+.prem-item::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%); transform: translateX(-120%); animation: prem-brilho 5s ease-in-out infinite; pointer-events: none; }
+.prem-1 { border-color: #F5B700; background: linear-gradient(160deg, #FFF6D6, var(--soft)); }
+.prem-2 { border-color: #A9B4C2; background: linear-gradient(160deg, #EEF2F6, var(--soft)); }
+.prem-3 { border-color: #CD7F32; background: linear-gradient(160deg, #FBE9DA, var(--soft)); }
+:root[data-theme="dark"] .prem-1 { background: linear-gradient(160deg, #3A2E0C, var(--soft)); }
+:root[data-theme="dark"] .prem-2 { background: linear-gradient(160deg, #263140, var(--soft)); }
+:root[data-theme="dark"] .prem-3 { background: linear-gradient(160deg, #3A2414, var(--soft)); }
+.prem-item.meu { box-shadow: 0 0 0 3px var(--accent), 0 8px 24px rgba(31, 111, 235, .3); }
+.prem-ico { font-size: 44px; line-height: 1.1; animation: prem-pula 2.6s ease-in-out infinite; }
+.prem-2 .prem-ico { animation-delay: .4s; } .prem-3 .prem-ico { animation-delay: .8s; }
+.prem-lugar { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.prem-nome { font-size: 17px; font-weight: 750; }
+.prem-desc { font-size: 13px; color: var(--muted); }
+.prem-quem { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; flex-wrap: wrap; justify-content: center; }
+.prem-voce { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--info-bg); font-weight: 600; }
+.prem-voce.ok { background: var(--good-bg); color: var(--good); }
+.prem-voce .muted { font-weight: 400; }
+.prem-hall { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.prem-hall-t { font-weight: 700; margin-bottom: 8px; }
+.prem-hall-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.prem-hall-m { padding: 10px 12px; border-radius: 10px; background: var(--soft); display: grid; gap: 4px; font-size: 13px; }
+.prem-hall-v { display: flex; align-items: center; gap: 6px; }
+@keyframes prem-pula { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
+@keyframes prem-brilho { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .prem-ico, .prem-item::after, .prem-selo, .prem-barra > i { animation: none; } }

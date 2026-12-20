@@ -105,6 +105,11 @@ async function painelAtendente(store, userId, mes) {
     mensal,
     pontosMes,
     diasLancados: meus.length,
+    premiacao: await (async () => {
+      const p = await premiacao(store, mes), lista = [...pontos.values()].sort((x, y) => y - x), meu = pontos.get(userId) || 0, pos = posicao(pontos, userId);
+      const terceiro = lista[2] || 0, acima = lista.filter(v => v > meu).pop();
+      return { ...p, hall: p.hall, voce: { pos, pontos: meu, noPodio: meu > 0 && pos <= 3, faltamPodio: meu > 0 && pos <= 3 ? 0 : r1(Math.max(0, terceiro - meu)), proximoPos: pos > 1 && acima != null ? pos - 1 : null, faltamProximo: acima != null ? r1(acima - meu) : 0 } };
+    })(),
     posicao: { geral: posicao(pontos, userId), de: ativos.length, notas5: posicao(cinco, userId), semDados: !meus.length },
     nivel: nivelDe(pontosMes),
     niveis: NIVEIS,
@@ -115,7 +120,27 @@ async function painelAtendente(store, userId, mes) {
 
 /** Painel público: só nome, avatar e PONTOS. Mostra o top 5, o mural de recados, as maiores evoluções e o andamento
  *  da missão do time (só contagens); nunca indicadores, notas ou a parte de baixo da tabela. */
-async function painelRanking(store, mes) {
+/** Premiação do mês: prêmios de cada colocação, quanto falta para fechar a temporada e o hall da fama (pódios dos meses anteriores).
+ *  Só traz apelidos e pontos, como o resto do ranking público. */
+async function premiacao(store, mes) {
+  const { definido, itens } = await store.premiosDoMes(mes);
+  const hojeStr = hoje(), atual = hojeStr.slice(0, 7);
+  const [a, m] = mes.split('-').map(Number), diasMes = new Date(a, m, 0).getDate();
+  let diasRestantes = 0, encerrada = mes < atual, pctMes = mes < atual ? 100 : 0;
+  if (mes === atual) { const dia = Number(hojeStr.slice(8)); diasRestantes = diasMes - dia; pctMes = Math.round(dia / diasMes * 100); }
+  else if (mes > atual) diasRestantes = diasMes;
+  const hall = [];
+  let mm = mes;
+  for (let i = 0; i < 3; i++) {
+    const [y, n] = mm.split('-').map(Number);
+    mm = n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}`;
+    const top = (await painelRanking(store, mm, true)).top.filter(p => p.pos <= 3);
+    if (top.length) hall.push({ mes: mm, vencedores: top.map(p => ({ pos: p.pos, nome: p.nome, avatar: p.avatar, pontos: p.pontos })) });
+  }
+  return { mes, definido, itens, diasRestantes, encerrada, pctMes, hall };
+}
+
+async function painelRanking(store, mes, semPremiacao) {
   const ativos = new Map((await store.listarAtendentes()).filter(u => u.ativo).map(u => [u.id, u]));
   const pessoa = (id, extra) => { const u = ativos.get(id); return { nome: u.exibicao, avatar: u.avatar, ...extra }; };
   const hojeStr = hoje();
@@ -151,7 +176,7 @@ async function painelRanking(store, mes) {
     .sort((x, y) => y.delta - x.delta).slice(0, 3);
 
   const missao = missaoRecente(missoes, hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta);   // sem dados individuais
-  return { mes, atualizadoEm: ultima || null, top, mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
+  return { mes, atualizadoEm: ultima || null, top, ...(semPremiacao ? {} : { premiacao: await premiacao(store, mes) }), mural: await muralPublico(store, hojeStr), ontem, evolucao, missao: { atual: missao.atual, anterior: missao.anterior, extras: await missoesExtras(store, hojeStr) } };
 }
 
 module.exports = { painelAtendente, painelRanking, nivelDe, NIVEIS };

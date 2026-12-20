@@ -11,6 +11,7 @@ const EMOJI_PARA_BONECO = { '🦸': 'heroi', '🦊': 'heroi', '🥷': 'ninja', '
 const bonecoDoEmoji = e => EMOJI_PARA_BONECO[e] || Bonecos.LISTA[Array.from(e).reduce((s, c) => s + c.codePointAt(0), 0) % Bonecos.LISTA.length];
 const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
+const ICONES_PREMIO = ['🎁', '🏆', '💰', '🎫', '🍕', '🎮', '✈️', '🎧', '📱', '☕', '🎬', '🛍️'];
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Primeiro dia do mês seguinte a 'YYYY-MM' (quando o apelido volta a poder ser trocado). */
 const liberaApelido = mes => { const [a, m] = mes.split('-').map(Number); return m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`; };
@@ -355,6 +356,30 @@ class Store {
     return { ...res, dias: new Set(linhas.map(l => l.data)).size, pessoas: res.pessoas.size };
   }
 
+  /* ----- premiação do mês: o que cada colocação do pódio ganha ----- */
+  /** Valem os prêmios do mês pedido ou, se ele não tiver nenhum, os do último mês anterior que tiver (a premiação "continua"). */
+  async premiosDoMes(mes) {
+    const vig = (await this.d.listPremios()).filter(p => p.mes <= mes).sort((a, b) => b.mes.localeCompare(a.mes))[0];
+    const base = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    return { definido: !!vig, desde: vig ? vig.mes : null, itens: [1, 2, 3].map(pos => ({ pos, icone: base[pos], titulo: '', descricao: '', ...((vig && vig.itens.find(i => i.pos === pos)) || {}) })) };
+  }
+  async salvarPremios(mes, itens) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
+    if (!Array.isArray(itens) || itens.length > 3) return { erro: 'Informe até 3 prêmios.' };
+    const vistos = new Set(), lista = [];
+    for (const i of itens) {
+      const pos = Number(i && i.pos);
+      if (![1, 2, 3].includes(pos) || vistos.has(pos)) return { erro: 'Colocação inválida.' };
+      vistos.add(pos);
+      const titulo = String(i.titulo || '').replace(/\s+/g, ' ').trim(), descricao = String(i.descricao || '').replace(/\s+/g, ' ').trim();
+      if (Array.from(titulo).length > 40) return { erro: 'O nome do prêmio pode ter até 40 caracteres.' };
+      if (Array.from(descricao).length > 120) return { erro: 'A descrição pode ter até 120 caracteres.' };
+      lista.push({ pos, icone: ICONES_PREMIO.includes(i.icone) ? i.icone : ICONES_PREMIO[0], titulo, descricao });
+    }
+    await this.d.savePremio({ mes, itens: lista.sort((a, b) => a.pos - b.pos), atualizadoEm: new Date().toISOString() });
+    return { ok: true };
+  }
+
   excluirLancamento(data, userId) { return this.d.deleteEntry(data, userId); }
 
   /* ----- bônus manuais (reconhecimento: só somam pontos, nunca tiram) ----- */
@@ -456,4 +481,4 @@ class Store {
   }
 }
 
-module.exports = { Store, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };
+module.exports = { Store, ICONES_PREMIO, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };
