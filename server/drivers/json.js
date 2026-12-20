@@ -14,6 +14,7 @@ class JsonDriver {
     if (!this.db.bonus) this.db.bonus = [];   // bancos criados antes dos bônus
     if (!this.db.missoes) this.db.missoes = [];   // ... e antes das missões extras
     if (!this.db.comentarios) this.db.comentarios = [];   // ... e do mural
+    if (!this.db.premios) this.db.premios = [];   // ... e da premiação mensal
     if (!this.db.ixc) this.db.ixc = [];   // ... e da importação da base do IXC
     this._save();
   }
@@ -99,7 +100,15 @@ class JsonDriver {
   }
   async deleteIxc(data, userId) { this.db.ixc = this.db.ixc.filter(r => !(r.data === data && r.userId === userId)); this._save(); }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [] }; this._save(); }
+  /** Premiação: um documento por mês de vigência { mes, itens: [{ pos, icone, titulo, descricao }], atualizadoEm } */
+  async listPremios() { return this.db.premios.map(p => ({ ...p })); }
+  async savePremio(p) {
+    const i = this.db.premios.findIndex(x => x.mes === p.mes);
+    if (i >= 0) this.db.premios[i] = p; else this.db.premios.push(p);
+    this._save();
+  }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [], premios: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;
