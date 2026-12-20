@@ -148,13 +148,16 @@
       const kpi = (rot, val, sub) => h('div', { class: 'card kpi' }, h('div', { class: 'muted' }, rot), h('div', { class: 'big' }, val), h('div', { class: 'muted' }, sub || ''));
 
       const mesInput = h('input', { type: 'month', value: mes, max: hoje().slice(0, 7), 'aria-label': 'Mês', onchange: () => { if (mesInput.value) { mes = mesInput.value; carrega(); } } });
+      /* celular: "Meu perfil / Ver ranking / Sair" ficam atrás do botão ☰ */
+      const acoes = h('div', { class: 'acoes' },
+        h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
+        h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),
+        h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.assign('/'); } }, 'Sair'));
+      const btnMenu = h('button', { class: 'btn menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => btnMenu.setAttribute('aria-expanded', String(acoes.classList.toggle('aberto'))) }, '☰ Menu');
       const topo = h('div', {}, h('div', { class: 'marca logo' }, h('span', { class: 'logo-ico', 'aria-hidden': 'true' }, '🏆'), h('span', { class: 'logo-txt' }, 'Suporte League')), h('div', { class: 'bar' },
         h('div', { class: 'who' }, h('span', { class: 'ring', style: `--c:${N.atual.cor}` }, avatar(user, 52)),
           h('div', {}, h('div', {}, user.exibicao || user.nome), h('span', { class: 'nivel', style: `--c:${N.atual.cor}` }, '◆ ' + N.atual.nome))),
-        h('div', { class: 'row' }, mesInput,
-          h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
-          h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),
-          h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.assign('/'); } }, 'Sair'))));
+        h('div', { class: 'row' }, mesInput, btnMenu, acoes)));
 
       const nivelCard = h('div', { class: 'card' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, 'Nível da temporada'), h('span', { class: 'muted' }, N.proximo ? `${nf(N.faltam)} pts para ${N.proximo.nome}` : 'Nível máximo!')),
