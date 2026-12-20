@@ -12,6 +12,8 @@ const { Store, ICONES_PREMIO, PREMIOS_MAX, confereSenhaAsync, hoje } = require('
 const { painelAtendente, painelRanking } = require('./ranking.js');
 const { niveisDoAjuste } = require('./gamificacao.js');
 const { painelGerencial } = require('./gerencial.js');
+const { Presenca } = require('./presenca.js');
+const presenca = new Presenca();
 
 const RANKING_TOKEN = process.env.RANKING_TOKEN || '';
 const PUB = path.join(__dirname, '..', 'public');
@@ -133,6 +135,17 @@ async function api(req, res, url) {
   if (rota === 'GET /api/me') {
     const u = await usuarioLogado(req, true);
     return json(res, 200, { user: u ? store.publico(u) : null });
+  }
+
+  /* sinal de presença: a página avisa que está aberta (a cada ~1 min). Vale para visitantes e para quem está logado; nada de IP. */
+  if (rota === 'POST /api/presenca') {
+    const b = await corpo(req);
+    const cid = String(b.cid || '');
+    if (!/^[a-z0-9]{8,40}$/.test(cid)) throw erro(400, 'Identificador inválido.');
+    const u = await usuarioLogado(req, true);
+    const r = presenca.batida(cid, u ? u.id : null, hoje());
+    if (r.gravar) await store.registrarAcesso(u ? u.id : null, r.contar);
+    return json(res, 200, { ok: true });
   }
 
   /* perfil próprio: avatar e senha (a senha atual é exigida; erros repetidos entram no limite de tentativas) */
@@ -302,6 +315,22 @@ async function api(req, res, url) {
     }
 
     if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
+    /* acessos: quem está online agora, quantos acessos o mês teve e o histórico por pessoa */
+    if (rota === 'GET /api/admin/acessos') {
+      const mes = validaMes(url), agora = Date.now();
+      const [res1, users] = await Promise.all([store.resumoAcessos(mes), store.listarUsuarios()]);
+      const por = new Map(users.map(u => [u.id, u]));
+      const on = presenca.online(agora);
+      const pub = id => { const u = por.get(id); return u ? { id, nome: u.exibicao, real: u.nome, avatar: u.avatar, papel: u.papel } : null; };
+      const online = on.pessoas.map(x => ({ ...pub(x.id), visto: x.visto })).filter(x => x.id).sort((a, b) => a.visto - b.visto);
+      const hojeStr = hoje(), dHoje = res1.porDia.find(d => d.data === hojeStr) || { acessos: 0, pessoas: 0, visitantes: 0 };
+      const pessoas = users.filter(u => u.papel === 'atendente' && u.ativo).map(u => {
+        const m = res1.pessoas[u.id] || { dias: 0, acessos: 0 };
+        const ult = [res1.ultimo[u.id] || '', presenca.ultimoSinal(u.id)].sort().pop();
+        return { id: u.id, nome: u.exibicao, real: u.nome, avatar: u.avatar, dias: m.dias, acessos: m.acessos, ultimo: ult || null };
+      });
+      return json(res, 200, { mes, agora: new Date(agora).toISOString(), online, visitantesOnline: on.visitantes, hoje: dHoje, total: res1.total, porDia: res1.porDia, pessoas });
+    }
     if (rota === 'GET /api/admin/niveis') {
       const mes = validaMes(url), a = await store.ajusteNiveis(mes);
       // ?dias=&base= só simulam (prévia na tela); sem eles vale o que está salvo

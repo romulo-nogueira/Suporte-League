@@ -100,6 +100,8 @@ class Store {
     await this._gravarUser({ ...u, nome });
     return true;
   }
+  /** Todos os usuários (atendentes e administrador), já no formato público. */
+  async listarUsuarios() { return (await this.d.listUsers()).map(u => this.publico(u)); }
   async listarAtendentes() {
     return (await this.d.listUsers()).filter(u => u.papel === 'atendente').map(u => this.publico(u)).sort((a, b) => a.exibicao.localeCompare(b.exibicao, 'pt-BR'));
   }
@@ -391,6 +393,31 @@ class Store {
     }
     await this.d.savePremio({ mes, itens: lista.sort((a, b) => a.pos - b.pos), atualizadoEm: new Date().toISOString() });
     return { ok: true };
+  }
+
+  /* ----- acessos à plataforma (quem entrou e quantas vezes) ----- */
+  /** Registra um acesso. uid = pessoa logada (null = visitante sem login). contar = soma 1 acesso (senão só atualiza o último acesso).
+   *  As gravações andam em fila: dois pedidos juntos não se atropelam. */
+  registrarAcesso(uid, contar) {
+    const run = async () => {
+      const agora = new Date(), data = hoje(), mes = data.slice(0, 7);
+      const doc = (await this.d.getAcessos(mes)) || { mes, dias: {}, ultimo: {} };
+      const dia = doc.dias[data] || (doc.dias[data] = { acessos: 0, anon: 0, usuarios: {} });
+      if (contar) { dia.acessos++; if (uid) dia.usuarios[uid] = (dia.usuarios[uid] || 0) + 1; else dia.anon++; }
+      else if (uid && !dia.usuarios[uid]) { dia.usuarios[uid] = 1; dia.acessos++; }   // só atualizava, mas a pessoa ainda não constava no dia
+      if (uid) doc.ultimo[uid] = agora.toISOString();
+      await this.d.saveAcessos(doc);
+    };
+    this._filaAcessos = (this._filaAcessos || Promise.resolve()).then(run, run);
+    return this._filaAcessos;
+  }
+  /** Resumo do mês: acessos por dia, por pessoa e o último acesso de cada uma. */
+  async resumoAcessos(mes) {
+    const doc = (await this.d.getAcessos(mes)) || { mes, dias: {}, ultimo: {} };
+    const porDia = Object.keys(doc.dias).sort().map(data => { const x = doc.dias[data]; return { data, acessos: x.acessos, pessoas: Object.keys(x.usuarios).length, visitantes: x.anon }; });
+    const pessoas = {};
+    for (const x of Object.values(doc.dias)) for (const [id, n] of Object.entries(x.usuarios)) { const p = pessoas[id] || (pessoas[id] = { dias: 0, acessos: 0 }); p.dias++; p.acessos += n; }
+    return { mes, porDia, pessoas, ultimo: doc.ultimo, total: porDia.reduce((s, d) => s + d.acessos, 0) };
   }
 
   /* ----- níveis da temporada: ajuste pelos dias efetivamente apurados no mês ----- */
