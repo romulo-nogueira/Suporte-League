@@ -4,21 +4,17 @@
  * Variáveis: PORT (3000) · ADMIN_USER (admin) · ADMIN_NOME (nome exibido do admin) · ADMIN_PASSWORD (1ª execução; se vazia gera uma e mostra no console)
  *            RANKING_TOKEN (opcional: painel só abre com ?t=TOKEN) · COOKIE_SECURE=1 (atrás de HTTPS) · TRUST_PROXY=1 (atrás de proxy; TRUST_PROXY=2 se houver dois proxies, ex.: CDN + hospedagem) */
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
-const zlib = require('zlib');
 const { Store, ICONES_PREMIO, PREMIOS_MAX, confereSenhaAsync, hoje } = require('./store.js');
 const { painelAtendente, painelRanking } = require('./ranking.js');
 const { niveisDoAjuste } = require('./gamificacao.js');
 const { painelGerencial } = require('./gerencial.js');
+const { SECURE, erro, json, corpo, resposta, estatico } = require('./http.js');
 const { Presenca } = require('./presenca.js');
 const presenca = new Presenca();
 
 const RANKING_TOKEN = process.env.RANKING_TOKEN || '';
-const PUB = path.join(__dirname, '..', 'public');
 const PORT = Number(process.env.PORT) || 3000;
-const SECURE = process.env.COOKIE_SECURE === '1';
 const TRUST_PROXY = Math.max(0, parseInt(process.env.TRUST_PROXY, 10) || 0);   // quantos proxies confiáveis existem à frente do servidor
 let store = null;   // aberto em start()
 
@@ -41,7 +37,6 @@ function registraFalha(chaves) {
 /** Encerra as sessões de uma pessoa (senha trocada ou conta desativada), exceto a indicada em `manter`. */
 function encerraSessoes(userId, manter) { for (const [k, v] of sessoes) if (v.id === userId && k !== manter) sessoes.delete(k); }
 
-const erro = (status, msg) => Object.assign(new Error(msg), { status });
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p[0]).map(p => [p[0], p.slice(1).join('=')]));
 /** Com proxy, vale o IP que o último proxy confiável viu (o começo da lista `X-Forwarded-For` pode ser inventado por quem faz o pedido). */
 const clientIp = req => {
@@ -66,30 +61,6 @@ async function exigeAdmin(req) {
   return u;
 }
 
-/* ----- HTTP ----- */
-const SEG = {
-  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex, nofollow',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
-  ...(SECURE ? { 'Strict-Transport-Security': 'max-age=15552000; includeSubDomains' } : {}),
-  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-};
-function json(res, status, obj, extra) {
-  let b = Buffer.from(JSON.stringify(obj));
-  const gz = b.length > 1024 && /\bgzip\b/.test(String(res.req && res.req.headers['accept-encoding'] || ''));   // respostas grandes vão comprimidas
-  if (gz) b = zlib.gzipSync(b, { level: 6 });
-  res.writeHead(status, { ...SEG, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(gz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}), 'Content-Length': b.length, ...extra });
-  res.end(b);
-}
-function corpo(req) {
-  return new Promise((ok, no) => {
-    const tipo = String(req.headers['content-type'] || '');
-    if (Number(req.headers['content-length'] || 0) > 0 && !/^application\/json\b/i.test(tipo)) return no(erro(415, 'Formato não aceito.'));
-    const ch = []; let n = 0;
-    req.on('data', c => { n += c.length; if (n > 200e3) { no(erro(413, 'Requisição grande demais.')); req.destroy(); } else ch.push(c); });
-    req.on('end', () => { try { ok(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { no(erro(400, 'JSON inválido.')); } });
-    req.on('error', no);
-  });
-}
 const validaMes = url => { const m = url.searchParams.get('mes') || hoje().slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) throw erro(400, 'Mês inválido.'); return m; };
 
 /* O ranking público é o mesmo para todo mundo e abre toda hora (TV, vários aparelhos): guarda o resultado por poucos
@@ -211,8 +182,7 @@ async function api(req, res, url) {
     if (rota === 'POST /api/admin/demo' || rota === 'DELETE /api/admin/demo') {
       const Demo = require('./demo');
       const r = rota[0] === 'P' ? await Demo.carregarDemo(store) : await Demo.removerDemo(store);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/limpar-atendentes') {
       if ((await corpo(req)).confirmacao !== 'LIMPAR') throw erro(400, 'Confirmação ausente: digite LIMPAR.');
@@ -224,31 +194,26 @@ async function api(req, res, url) {
     if (rota === 'POST /api/admin/atendentes/lote') {
       const b = await corpo(req);
       const r = await store.criarEmLote(b.texto, b.senha);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (req.method === 'POST' && /^atendentes\/[^/]+\/apelido$/.test(p)) {
       const r = await store.moderarApelido(p.split('/')[1], String((await corpo(req)).acao || ''));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/atendentes') {
       const b = await corpo(req); delete b.senha;   // sempre senha temporária gerada pelo sistema
       const r = await store.criarUsuario(b);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     /* missões extras */
     if (rota === 'GET /api/admin/missoes') return json(res, 200, { missoes: await store.listarMissoes() });
     if (rota === 'POST /api/admin/missoes') {
       const r = await store.salvarMissao(null, await corpo(req));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (req.method === 'POST' && /^comentarios\/[^/]+\/destaque$/.test(p)) {
       const r = await store.destacarComentario(p.split('/')[1], !!(await corpo(req)).destaque);
-      if (r.erro) throw erro(404, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r, 404);
     }
     if (p.startsWith('missoes/')) {
       const [, id, acao] = p.split('/');
@@ -289,8 +254,7 @@ async function api(req, res, url) {
     }
     if (rota === 'POST /api/admin/bonus') {
       const r = await store.concederBonus(await corpo(req));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'DELETE /api/admin/bonus') {
       await store.excluirBonus(url.searchParams.get('id') || '');
@@ -343,8 +307,7 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/niveis') {
       const b = await corpo(req);
       const r = await store.salvarAjusteNiveis(String(b.mes || ''), b.dias, b.base);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'GET /api/admin/premios') {
       const mes = validaMes(url);
@@ -353,14 +316,12 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/premios') {
       const b = await corpo(req);
       const r = await store.salvarPremios(String(b.mes || ''), b.itens);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/ixc/importar') {
       const b = await corpo(req);
       const r = await store.importarIxc(b.linhas, b.vinculos);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'GET /api/admin/lancamentos') {
       const data = url.searchParams.get('data') || '';
@@ -370,8 +331,7 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/lancamentos') {
       const b = await corpo(req);
       const r = await store.lancar(String(b.data || ''), String(b.userId || ''), b);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'DELETE /api/admin/lancamentos') {
       await store.excluirLancamento(url.searchParams.get('data') || '', url.searchParams.get('userId') || '');
@@ -382,34 +342,6 @@ async function api(req, res, url) {
   throw erro(404, 'Rota não encontrada.');
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
-/* Arquivos do site: lidos uma vez, comprimidos (gzip) e guardados em memória; o navegador revalida com ETag (304, sem baixar de novo). */
-const arquivos = new Map();
-function arquivo(file) {
-  const st = fs.statSync(file), c = arquivos.get(file);
-  if (c && c.mtime === st.mtimeMs) return c;
-  const buf = fs.readFileSync(file);
-  const novo = { mtime: st.mtimeMs, buf, gz: buf.length > 1024 ? zlib.gzipSync(buf, { level: 9 }) : null, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 20) + '"' };
-  arquivos.set(file, novo);
-  return novo;
-}
-function estatico(req, res, url) {
-  let p;
-  try { p = decodeURIComponent(url.pathname); } catch (e) { throw erro(400, 'Endereço inválido.'); }
-  if (p === '/ranking.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); }   // endereço antigo do ranking
-  if (p === '/') p = '/index.html';           // o ranking é a página inicial, aberta a todos
-  else if (p === '/area') p = '/area.html';   // login e área individual
-  const file = path.normalize(path.join(PUB, p));
-  if (!file.startsWith(PUB + path.sep) || !MIME[path.extname(file)]) throw erro(404, 'Não encontrado.');
-  let a;
-  try { a = arquivo(file); } catch (e) { throw erro(404, 'Não encontrado.'); }
-  const cab = { ...SEG, 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache', ETag: a.etag, Vary: 'Accept-Encoding' };
-  if (req.headers['if-none-match'] === a.etag) { res.writeHead(304, cab); return res.end(); }
-  const gz = a.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
-  const corpoB = gz ? a.gz : a.buf;
-  res.writeHead(200, { ...cab, ...(gz ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': corpoB.length });
-  res.end(req.method === 'HEAD' ? undefined : corpoB);
-}
 
 const server = http.createServer(async (req, res) => {
   try {

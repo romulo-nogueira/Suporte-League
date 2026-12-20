@@ -111,7 +111,7 @@ const Scoring = require('../public/js/scoring.js');
   assert.ok((await s.moderarApelido(ana.id, 'aprovar')).erro, 'sem pedido não há o que aprovar');
 
   // senhas: não pode repetir a atual, a padrão nem as anteriores (nem depois de um reset)
-  let u = await s.userById(ana.id);
+  await s.userById(ana.id);
   assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: 'Padrao#2026', novaSenha: 'Padrao#2026' })).erro, 'não repete a senha padrão');
   assert.ok((await s.atualizarPerfil(ana.id, { senhaAtual: 'Padrao#2026', novaSenha: 'MinhaSenha#1' })).user, 'troca a senha');
   const reset = await s.redefinirSenha(ana.id);

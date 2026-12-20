@@ -50,14 +50,14 @@ async function muralPublico(store, hojeStr) {
 
 async function painelAtendente(store, userId, mes) {
   const ajusteNiveis = await store.ajusteNiveis(mes), niveisMes = await store.niveisDoMes(mes);
-  const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id);
+  const ativos = (await store.listarAtendentes()).filter(u => u.ativo).map(u => u.id), ehAtivo = new Set(ativos);
   const hojeStr = hoje();
   const configs = await store.listarConfigs();
 
   // entradas das semanas inteiras que tocam o mês (para a missão); as do mês são as que começam com "mes"
-  const dasSemanas = (await store.entradas(limitesDoMes(mes))).filter(e => ativos.includes(e.userId));
+  const dasSemanas = (await store.entradas(limitesDoMes(mes))).filter(e => ehAtivo.has(e.userId));
   const doMes = dasSemanas.filter(e => e.data.startsWith(mes));
-  const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ativos.includes(b.userId));
+  const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ehAtivo.has(b.userId));
   const pagas = missoesPagasNoMes(missoesSemanais(dasSemanas, configs, hojeStr), mes);
 
   const P = pontosPorUsuario(doMes, bonusMes, pagas);   // base + sequência + bônus + missão de cada atendente
@@ -87,7 +87,7 @@ async function painelAtendente(store, userId, mes) {
   const cfg = await store.configNaData(ultimo ? ultimo.data : mes + '-28');
 
   // missão da semana atual e da anterior (independem do mês escolhido)
-  const recentes = (await store.entradas({ desde: addDias(segundaDe(hojeStr), -7) })).filter(e => ativos.includes(e.userId));
+  const recentes = (await store.entradas({ desde: addDias(segundaDe(hojeStr), -7) })).filter(e => ehAtivo.has(e.userId));
   const missao = missaoRecente(missoesSemanais(recentes, configs, hojeStr), hojeStr, (await store.configNaData(hojeStr)).indicadores.csat.meta, userId);
   missao.mes = { cumpridas: pagas.filter(m => m.participantes.includes(userId)).length, pontos: meu.missao };
   missao.extras = await missoesExtras(store, hojeStr);
@@ -135,13 +135,17 @@ async function premiacao(store, mes, lideres) {
   if (mes === atual) { const dia = Number(hojeStr.slice(8)); diasRestantes = diasMes - dia; pctMes = Math.round(dia / diasMes * 100); }
   else if (mes > atual) diasRestantes = diasMes;
   const hall = [];
-  let mm = mes;
+  const meses = []; let mm = mes;
   for (let i = 0; i < 3; i++) {
     const [y, n] = mm.split('-').map(Number);
     mm = n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}`;
-    const top = (await painelRanking(store, mm, true)).top.filter(p => p.pos <= 3);
-    if (top.length) hall.push({ mes: mm, vencedores: top.map(p => ({ pos: p.pos, nome: p.nome, avatar: p.avatar, pontos: p.pontos })) });
+    meses.push(mm);
   }
+  const tops = await Promise.all(meses.map(m => painelRanking(store, m, true)));   // 3 meses anteriores calculados em paralelo
+  meses.forEach((m, i) => {
+    const top = tops[i].top.filter(p => p.pos <= 3);
+    if (top.length) hall.push({ mes: m, vencedores: top.map(p => ({ pos: p.pos, nome: p.nome, avatar: p.avatar, pontos: p.pontos })) });
+  });
   return { mes, definido, itens, diasRestantes, encerrada, pctMes, hall };
 }
 
