@@ -645,3 +645,53 @@ form h1.logo { font-size: 28px; margin-bottom: 4px; }
 .cores button:hover { transform: scale(1.25); box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
 .emojis button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent), 0 6px 14px rgba(31, 111, 235, .4); }
 @media (prefers-reduced-motion: reduce) { .modal.lat, .modal.lat .m-body > *, .prev-av { animation: none; } .modal.lat * { transition: none !important; } }
+/* ====== o mesmo polimento na área do atendente, no login e no "Meu perfil" deles ====== */
+body:has(#app) { background: radial-gradient(900px 420px at 15% -5%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 65%), radial-gradient(700px 380px at 95% 8%, color-mix(in srgb, #7A5CE0 11%, transparent), transparent 65%), var(--bg); background-attachment: fixed; }
+#app > * { animation: aparece .35s ease both; }
+#app .card { box-shadow: 0 1px 2px rgba(10, 30, 60, .05); transition: transform .2s, box-shadow .2s, border-color .2s; }
+#app .card:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(10, 30, 60, .13); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+#app .kpi { border-top: 3px solid var(--k, var(--accent)); position: relative; overflow: hidden; }
+#app .kpi::after { content: ''; position: absolute; right: -20px; top: -20px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--k, var(--accent)) 22%, transparent), transparent 70%); pointer-events: none; transition: transform .3s; }
+#app .kpi:hover::after { transform: scale(1.5); }
+#app .kpis > .kpi:nth-child(6n+1) { --k: #1F6FEB; } #app .kpis > .kpi:nth-child(6n+2) { --k: #7A5CE0; } #app .kpis > .kpi:nth-child(6n+3) { --k: #1FA463; }
+#app .kpis > .kpi:nth-child(6n+4) { --k: #E08A00; } #app .kpis > .kpi:nth-child(6n+5) { --k: #D9534F; } #app .kpis > .kpi:nth-child(6n) { --k: #18A0B8; }
+#app .kpi .big { background: linear-gradient(135deg, var(--ink), color-mix(in srgb, var(--k, var(--accent)) 70%, var(--ink))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#app .sec { display: flex; align-items: center; gap: 8px; }
+#app .sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+#app .btn { transition: transform .15s, box-shadow .15s, background .15s, border-color .15s; }
+#app .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(10, 30, 60, .16); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+#app .btn:active { transform: translateY(0); box-shadow: none; }
+#app .btn.primary, .login .btn.primary { background: linear-gradient(135deg, #2F7FF5, #1F5FD0); border-color: transparent; color: #fff; }
+#app .btn.primary:hover { background: linear-gradient(135deg, #4A91FF, #2466DD); box-shadow: 0 8px 18px rgba(31, 111, 235, .42); }
+#app input:focus, #app select:focus, #app textarea:focus, .modal input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+#app input, #app select, #app textarea, .modal input { transition: border-color .15s, box-shadow .15s; }
+/* nível, conquistas, mural e barras */
+#app .prog { height: 12px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12); }
+#app .prog > span { position: relative; overflow: hidden; display: block; }
+#app .prog > span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .4), transparent); transform: translateX(-100%); animation: brilho-barra 2.8s ease-in-out infinite; }
+@keyframes brilho-barra { to { transform: translateX(100%); } }
+#app .conq { transition: transform .2s, box-shadow .2s, border-color .2s; }
+#app .conq:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 22px rgba(10, 30, 60, .14); }
+#app .conq.on { box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent), 0 6px 18px color-mix(in srgb, var(--good) 22%, transparent); }
+#app .conq:hover .ico { transform: scale(1.2) rotate(-8deg); transition: transform .2s; }
+#app .recado { transition: transform .18s, box-shadow .18s, background .18s; }
+#app .recado:hover { transform: translateX(4px); box-shadow: 0 4px 14px rgba(10, 30, 60, .1); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+#app .barra { transition: background .15s; border-radius: 6px; } #app .barra:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#app .barra .trilho > * { transition: filter .15s; } #app .barra:hover .trilho > * { filter: brightness(1.12); }
+#app svg circle, #app svg rect { transition: opacity .15s, filter .15s; } #app svg circle:hover { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+#app .ring { transition: transform .2s; } #app .ring:hover { transform: scale(1.06) rotate(-3deg); }
+/* login */
+.login form { position: relative; overflow: hidden; box-shadow: 0 18px 50px rgba(10, 30, 60, .14); animation: surge .4s cubic-bezier(.2, .8, .2, 1); }
+.login form::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1F6FEB, #7A5CE0, #E08A00, #1FA463); }
+.login .btn { transition: transform .15s, box-shadow .15s; } .login .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(31, 111, 235, .42); }
+/* modal "Meu perfil" do atendente: igual ao do admin, mas num painel único */
+.modal:not(.lat) { animation: surge .28s cubic-bezier(.2, .8, .2, 1); overflow: hidden; border-radius: 16px; background: var(--bg); }
+.modal:not(.lat) .m-head { padding-bottom: 12px; background: linear-gradient(90deg, var(--navy), color-mix(in srgb, var(--navy) 70%, var(--accent))); color: #fff; position: relative; padding-top: 12px; }
+.modal:not(.lat) .m-head::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #1F6FEB, #7A5CE0, #E08A00, #1FA463); }
+.modal:not(.lat) .m-head h2 { color: #fff; } .modal:not(.lat) .m-head .x { color: #fff; opacity: .8; transition: opacity .18s, transform .18s; } .modal:not(.lat) .m-head .x:hover { opacity: 1; transform: rotate(90deg); }
+.modal:not(.lat) .psec { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(10, 30, 60, .05); transition: box-shadow .2s, border-color .2s; }
+.modal:not(.lat) .psec:hover { box-shadow: 0 8px 22px rgba(10, 30, 60, .1); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.modal:not(.lat) .sec { display: flex; align-items: center; gap: 8px; } .modal:not(.lat) .sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+.modal:not(.lat) .btn { transition: transform .15s, box-shadow .15s; } .modal:not(.lat) .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(10, 30, 60, .14); }
+.modal:not(.lat) .btn.primary { background: linear-gradient(135deg, #2F7FF5, #1F5FD0); border-color: transparent; color: #fff; }
+@media (prefers-reduced-motion: reduce) { #app > *, .login form, .modal:not(.lat) { animation: none; } #app *, .modal:not(.lat) * { transition: none !important; } #app .prog > span::after { animation: none; } }
