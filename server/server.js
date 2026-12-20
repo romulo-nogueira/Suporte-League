@@ -90,6 +90,11 @@ function corpo(req) {
     req.on('error', no);
   });
 }
+/* devolve o resultado do Store: { erro } vira erro HTTP (400 por padrão); o resto vai como 200 */
+function resposta(res, r, status = 400) {
+  if (r.erro) throw erro(status, r.erro);
+  return json(res, 200, r);
+}
 const validaMes = url => { const m = url.searchParams.get('mes') || hoje().slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) throw erro(400, 'Mês inválido.'); return m; };
 
 /* O ranking público é o mesmo para todo mundo e abre toda hora (TV, vários aparelhos): guarda o resultado por poucos
@@ -211,8 +216,7 @@ async function api(req, res, url) {
     if (rota === 'POST /api/admin/demo' || rota === 'DELETE /api/admin/demo') {
       const Demo = require('./demo');
       const r = rota[0] === 'P' ? await Demo.carregarDemo(store) : await Demo.removerDemo(store);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/limpar-atendentes') {
       if ((await corpo(req)).confirmacao !== 'LIMPAR') throw erro(400, 'Confirmação ausente: digite LIMPAR.');
@@ -224,31 +228,26 @@ async function api(req, res, url) {
     if (rota === 'POST /api/admin/atendentes/lote') {
       const b = await corpo(req);
       const r = await store.criarEmLote(b.texto, b.senha);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (req.method === 'POST' && /^atendentes\/[^/]+\/apelido$/.test(p)) {
       const r = await store.moderarApelido(p.split('/')[1], String((await corpo(req)).acao || ''));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/atendentes') {
       const b = await corpo(req); delete b.senha;   // sempre senha temporária gerada pelo sistema
       const r = await store.criarUsuario(b);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     /* missões extras */
     if (rota === 'GET /api/admin/missoes') return json(res, 200, { missoes: await store.listarMissoes() });
     if (rota === 'POST /api/admin/missoes') {
       const r = await store.salvarMissao(null, await corpo(req));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (req.method === 'POST' && /^comentarios\/[^/]+\/destaque$/.test(p)) {
       const r = await store.destacarComentario(p.split('/')[1], !!(await corpo(req)).destaque);
-      if (r.erro) throw erro(404, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r, 404);
     }
     if (p.startsWith('missoes/')) {
       const [, id, acao] = p.split('/');
@@ -289,8 +288,7 @@ async function api(req, res, url) {
     }
     if (rota === 'POST /api/admin/bonus') {
       const r = await store.concederBonus(await corpo(req));
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'DELETE /api/admin/bonus') {
       await store.excluirBonus(url.searchParams.get('id') || '');
@@ -343,8 +341,7 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/niveis') {
       const b = await corpo(req);
       const r = await store.salvarAjusteNiveis(String(b.mes || ''), b.dias, b.base);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'GET /api/admin/premios') {
       const mes = validaMes(url);
@@ -353,14 +350,12 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/premios') {
       const b = await corpo(req);
       const r = await store.salvarPremios(String(b.mes || ''), b.itens);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'POST /api/admin/ixc/importar') {
       const b = await corpo(req);
       const r = await store.importarIxc(b.linhas, b.vinculos);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'GET /api/admin/lancamentos') {
       const data = url.searchParams.get('data') || '';
@@ -370,8 +365,7 @@ async function api(req, res, url) {
     if (rota === 'PUT /api/admin/lancamentos') {
       const b = await corpo(req);
       const r = await store.lancar(String(b.data || ''), String(b.userId || ''), b);
-      if (r.erro) throw erro(400, r.erro);
-      return json(res, 200, r);
+      return resposta(res, r);
     }
     if (rota === 'DELETE /api/admin/lancamentos') {
       await store.excluirLancamento(url.searchParams.get('data') || '', url.searchParams.get('userId') || '');

@@ -11,7 +11,6 @@ const { Store } = require('../server/store.js');
 const JsonDriver = require('../server/drivers/json.js');
 const MongoDriver = require('../server/drivers/mongo.js');
 const Fake = require('./fake-mongo.js');
-const Scoring = require('../public/js/scoring.js');
 
 async function cenarios(nome, driver) {
   await driver.init();
