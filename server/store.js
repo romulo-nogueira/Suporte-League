@@ -5,45 +5,20 @@ const crypto = require('crypto');
 const { DIAS_BASE, niveisDoAjuste } = require('./gamificacao.js');
 const Scoring = require('../public/js/scoring.js');
 const Bonecos = require('../public/js/bonecos.js');
+const { hoje } = require('./datas.js');
+const { hashSenha, confereSenha, confereSenhaAsync, gerarSenhaTemp, SENHA_MIN, msgSenha } = require('./senhas.js');
+const { Reconhecimento } = require('./store-reconhecimento.js');
 
 /** Avatares antigos (emoji) → boneco equivalente; os que não estão aqui recebem um boneco pela posição do emoji. */
 const EMOJI_PARA_BONECO = { '🦸': 'heroi', '🦊': 'heroi', '🥷': 'ninja', '🐼': 'ninja', '👑': 'rei', '🦁': 'rei', '🤖': 'robo', '🐙': 'robo', '🧙': 'mago', '🦉': 'mago', '👽': 'alien', '👾': 'alien', '⚔️': 'cavaleiro', '🛡️': 'cavaleiro', '🐢': 'cavaleiro',
   '🏹': 'elfo', '🧝': 'elfo', '🎧': 'dj', '🐬': 'dj', '🎮': 'gamer', '🎸': 'rockstar', '🦄': 'rockstar', '🤩': 'rockstar', '🥊': 'lutador', '🐯': 'lutador', '🚀': 'astronauta', '☄️': 'astronauta', '🏎️': 'piloto', '🦅': 'piloto', '🧛': 'viking', '🐺': 'viking' };
 const bonecoDoEmoji = e => EMOJI_PARA_BONECO[e] || Bonecos.LISTA[Array.from(e).reduce((s, c) => s + c.codePointAt(0), 0) % Bonecos.LISTA.length];
 const APELIDO_MAX = 24, SEM_APELIDO = 'Novo jogador', HISTORICO_SENHAS = 5;
-const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 const ICONES_PREMIO = ['🎁', '🏆', '💰', '🎫', '🍕', '🎮', '✈️', '🎧', '📱', '☕', '🎬', '🛍️'];
 const PREMIOS_MAX = 10;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Primeiro dia do mês seguinte a 'YYYY-MM' (quando o apelido volta a poder ser trocado). */
 const liberaApelido = mes => { const [a, m] = mes.split('-').map(Number); return m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`; };
-const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-
-function hashSenha(senha, salt = crypto.randomBytes(16).toString('hex')) {
-  return { salt, hash: crypto.scryptSync(String(senha), salt, 64).toString('hex') };
-}
-function confereSenha(senha, u) {
-  const h = crypto.scryptSync(String(senha), u.salt, 64);
-  const ref = Buffer.from(u.hash, 'hex');
-  return h.length === ref.length && crypto.timingSafeEqual(h, ref);
-}
-
-/** Confere a senha sem bloquear o servidor (scrypt assíncrono). Sem usuário, compara com um hash falso: o tempo de resposta
- *  é o mesmo e não revela quais logins existem. */
-const FALSO = { salt: crypto.randomBytes(16).toString('hex'), hash: crypto.randomBytes(64).toString('hex') };
-function confereSenhaAsync(senha, u) {
-  const alvo = u || FALSO;
-  return new Promise(ok => crypto.scrypt(String(senha), alvo.salt, 64, (err, h) => {
-    const ref = Buffer.from(alvo.hash, 'hex');
-    ok(!err && !!u && h.length === ref.length && crypto.timingSafeEqual(h, ref));
-  }));
-}
-/** Senha temporária: 10 caracteres aleatórios, sem os que se confundem (0/O, 1/l/I) para ficar fácil de ditar e digitar. */
-const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-const gerarSenhaTemp = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
-/** Tamanho mínimo da senha: o administrador tem acesso a tudo, então a exigência é maior. */
-const SENHA_MIN = { admin: 10, atendente: 8 };
-const msgSenha = papel => `A senha precisa ter pelo menos ${SENHA_MIN[papel] || 8} caracteres.`;
 
 class Store {
   constructor(driver) { this.d = driver; }
@@ -442,103 +417,9 @@ class Store {
 
   excluirLancamento(data, userId) { return this.d.deleteEntry(data, userId); }
 
-  /* ----- bônus manuais (reconhecimento: só somam pontos, nunca tiram) ----- */
-  listarBonus(filtro) { return this.d.listBonus(filtro); }
-  async concederBonus(d) {
-    const data = String(d.data || '');
-    if (!DATA_RE.test(data)) return { erro: 'Data inválida.' };
-    const u = await this.userById(String(d.userId || ''));
-    if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
-    const pontos = Number(d.pontos);
-    if (!(pontos > 0 && pontos <= 100)) return { erro: 'Os pontos do bônus devem ficar entre 0,1 e 100.' };
-    const tipo = d.tipo === 'elogio' ? 'elogio' : 'outro';
-    const motivo = String(d.motivo || '').trim().slice(0, 120) || (tipo === 'elogio' ? 'Elogio de cliente' : 'Bônus');
-    const b = { id: crypto.randomUUID(), userId: u.id, data, pontos: Math.round(pontos * 10) / 10, tipo, motivo, criadoEm: new Date().toISOString() };
-    await this.d.saveBonus(b);
-    return { bonus: b };
-  }
-  excluirBonus(id) { return this.d.deleteBonus(String(id)); }
-
-  /* ----- missões extras (criadas pelo administrador) -----
-   * Ao marcar "cumprida", cada atendente ativo recebe um bônus com o valor da missão (entra nos pontos do mês, no nível e
-   * no ranking). Reabrir ou excluir a missão desfaz esses bônus. */
-  async listarMissoes() { return (await this.d.listMissoes()).sort((a, b) => b.inicio.localeCompare(a.inicio) || b.criadoEm.localeCompare(a.criadoEm)); }
-  async salvarMissao(id, d) {
-    const atual = id ? (await this.d.listMissoes()).find(m => m.id === id) : null;
-    if (id && !atual) return { erro: 'Missão não encontrada.' };
-    const titulo = String(d.titulo || '').trim().slice(0, 60), descricao = String(d.descricao || '').trim().slice(0, 240);
-    const bonus = Math.round(Number(d.bonus) * 10) / 10, inicio = String(d.inicio || ''), fim = String(d.fim || '');
-    if (!titulo) return { erro: 'Informe o título da missão.' };
-    if (!(bonus > 0 && bonus <= 100)) return { erro: 'O bônus deve ficar entre 0,1 e 100 pontos.' };
-    if (!DATA_RE.test(inicio) || !DATA_RE.test(fim)) return { erro: 'Informe as datas de início e fim.' };
-    if (fim < inicio) return { erro: 'A data final não pode ser antes da inicial.' };
-    if (atual && atual.status === 'cumprida' && bonus !== atual.bonus) return { erro: 'Esta missão já pagou o bônus: reabra a missão para mudar o valor.' };
-    const m = atual ? { ...atual, titulo, descricao, bonus, inicio, fim }
-      : { id: crypto.randomUUID(), titulo, descricao, bonus, inicio, fim, status: 'andamento', bonusIds: [], criadoEm: new Date().toISOString() };
-    await this.d.saveMissao(m);
-    return { missao: m };
-  }
-  /** status: 'andamento' | 'cumprida' | 'nao_cumprida'. Só "cumprida" paga bônus (para todos os atendentes ativos). */
-  async definirStatusMissao(id, status) {
-    const m = (await this.d.listMissoes()).find(x => x.id === id);
-    if (!m) return { erro: 'Missão não encontrada.' };
-    if (!['andamento', 'cumprida', 'nao_cumprida'].includes(status)) return { erro: 'Situação inválida.' };
-    if (status === m.status) return { missao: m };
-    for (const b of m.bonusIds || []) await this.d.deleteBonus(b);   // saindo de "cumprida" (ou refazendo): desfaz o pagamento
-    m.bonusIds = []; m.status = status;
-    if (status === 'cumprida') {
-      m.cumpridaEm = hoje();
-      for (const u of (await this.listarAtendentes()).filter(x => x.ativo)) {
-        const r = await this.concederBonus({ userId: u.id, data: m.cumpridaEm, pontos: m.bonus, tipo: 'outro', motivo: 'Missão: ' + m.titulo });
-        if (r.bonus) m.bonusIds.push(r.bonus.id);
-      }
-    } else delete m.cumpridaEm;
-    await this.d.saveMissao(m);
-    return { missao: m };
-  }
-  async excluirMissao(id) {
-    const m = (await this.d.listMissoes()).find(x => x.id === id);
-    if (!m) return { erro: 'Missão não encontrada.' };
-    for (const b of m.bonusIds || []) await this.d.deleteBonus(b);
-    await this.d.deleteMissao(id);
-    return { ok: true };
-  }
-
-  /* ----- mural do time: recados curtos de atendentes e do administrador -----
-   * O administrador decide quais ficam em destaque e pode apagar qualquer recado; cada pessoa apaga os próprios. */
-  /** Mais recentes primeiro, já com o autor ({ nome, avatar, papel }); some o recado de quem foi desativado. */
-  async listarComentarios() {
-    const autores = new Map((await this.d.listUsers()).filter(u => u.ativo).map(u => [u.id, u]));
-    return (await this.d.listComentarios()).filter(c => autores.has(c.userId)).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
-      .map(c => { const u = autores.get(c.userId); return { ...c, autor: { nome: this.exibicao(u), avatar: u.avatar, papel: u.papel } }; });
-  }
-  async criarComentario(user, texto) {
-    const t = String(texto || '').replace(/\s+/g, ' ').trim();
-    if (!t) return { erro: 'Escreva um recado.' };
-    if (Array.from(t).length > COMENTARIO_MAX) return { erro: `No máximo ${COMENTARIO_MAX} caracteres.` };
-    if (user.papel !== 'admin') {
-      const desde = new Date(Date.now() - 864e5).toISOString();
-      if ((await this.d.listComentarios()).filter(c => c.userId === user.id && c.criadoEm > desde).length >= COMENTARIO_POR_DIA) return { erro: `Limite de ${COMENTARIO_POR_DIA} recados por dia.` };
-    }
-    const c = { id: crypto.randomUUID(), userId: user.id, texto: t, destaque: false, criadoEm: new Date().toISOString() };
-    await this.d.saveComentario(c);
-    return { comentario: c };
-  }
-  async destacarComentario(id, destaque) {
-    const c = (await this.d.listComentarios()).find(x => x.id === id);
-    if (!c) return { erro: 'Recado não encontrado.' };
-    c.destaque = !!destaque;
-    await this.d.saveComentario(c);
-    return { comentario: c };
-  }
-  /** Apaga o recado se for do próprio usuário ou se ele for administrador. */
-  async excluirComentario(id, user) {
-    const c = (await this.d.listComentarios()).find(x => x.id === id);
-    if (!c) return { erro: 'Recado não encontrado.' };
-    if (user.papel !== 'admin' && c.userId !== user.id) return { erro: 'Você só pode apagar os seus recados.', proibido: true };
-    await this.d.deleteComentario(id);
-    return { ok: true };
-  }
 }
+
+/* acrescenta ao Store os métodos de reconhecimento (bônus, missões, mural) */
+for (const nome of Object.getOwnPropertyNames(Reconhecimento.prototype)) if (nome !== 'constructor') Store.prototype[nome] = Reconhecimento.prototype[nome];
 
 module.exports = { Store, ICONES_PREMIO, PREMIOS_MAX, hashSenha, confereSenha, confereSenhaAsync, SENHA_MIN, hoje };
