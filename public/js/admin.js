@@ -15,9 +15,13 @@
     const ICONE = { perfil: '👤', lanc: '✍️', ixc: '📥', geral: '📊', ficha: '🧑‍💼', dash: '📈', metas: '🎯', bonus: '🎁', missoes: '🚀', premios: '🏆', mural: '💬', acessos: '👀', atend: '👥' };
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
+    /* celular: o menu vira uma gaveta aberta pelo botão ☰ (no computador fica fixo à esquerda) */
+    const tituloAba = h('span', { class: 'm-aba' });
+    const btnMenu = h('button', { class: 'btn m-menu', type: 'button', 'aria-label': 'Abrir menu', 'aria-expanded': 'false', onclick: () => menu() }, '☰');
+    const menu = abrir => { const aberto = abrir === undefined ? !ov.firstChild.classList.contains('menu-aberto') : abrir; ov.firstChild.classList.toggle('menu-aberto', aberto); btnMenu.setAttribute('aria-expanded', String(aberto)); };
     const ov = h('div', { class: 'overlay', onclick: e => { if (e.target === ov) fechar(); } },
       h('div', { class: 'modal lat', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meu perfil' },
-        h('div', { class: 'm-head' }, h('h2', {}, 'Meu perfil'), h('button', { class: 'btn', type: 'button', style: 'margin-left:auto', onclick: async () => { try { await api('POST', '/logout'); } catch (e) { /* sai mesmo assim */ } location.replace('/'); } }, '🚪 Sair'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, body));
+        h('div', { class: 'm-head' }, btnMenu, h('h2', {}, 'Meu perfil'), tituloAba, h('button', { class: 'btn', type: 'button', style: 'margin-left:auto', onclick: async () => { try { await api('POST', '/logout'); } catch (e) { /* sai mesmo assim */ } location.replace('/'); } }, '🚪 Sair'), h('button', { class: 'x', 'aria-label': 'Fechar', onclick: fechar }, '×')), tabs, h('div', { class: 'm-fundo', onclick: () => menu(false) }), body));
     document.addEventListener('keydown', onKey);
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
@@ -31,6 +35,8 @@
         for (const k of ids) itens.push(h('button', { role: 'tab', type: 'button', 'aria-selected': String(k === id), onclick: () => ir(k) }, h('span', { 'aria-hidden': 'true' }, ICONE[k] || '•'), nome[k]));
       }
       tabs.replaceChildren(...itens);
+      tituloAba.textContent = nome[id];
+      menu(false);
       ov.firstChild.classList.toggle('largo', id === 'geral' || id === 'dash' || id === 'ficha');
       body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
       render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
