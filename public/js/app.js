@@ -102,6 +102,7 @@
     const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-lateral', role: 'tablist', 'aria-orientation': 'vertical' });
+    const GRUPOS = [['Você', ['perfil']], ['Operação', ['lanc', 'ixc']], ['Análises', ['geral', 'ficha', 'dash']], ['Regras e prêmios', ['metas', 'bonus', 'missoes', 'premios']], ['Equipe e acesso', ['mural', 'acessos', 'atend']]];
     const ICONE = { perfil: '👤', lanc: '✍️', ixc: '📥', geral: '📊', ficha: '🧑‍💼', dash: '📈', metas: '🎯', bonus: '🎁', missoes: '🚀', premios: '🏆', mural: '💬', acessos: '👀', atend: '👥' };
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
@@ -115,7 +116,12 @@
       lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, acessos: abaAcessos, atend: abaAtendentes
     };
     function ir(id) {
-      tabs.replaceChildren(...abas.map(([k, t]) => h('button', { role: 'tab', type: 'button', 'aria-selected': String(k === id), onclick: () => ir(k) }, h('span', { 'aria-hidden': 'true' }, ICONE[k] || '•'), t)));
+      const nome = Object.fromEntries(abas), itens = [h('div', { class: 'nav-eu' }, avatar(user, 42), h('div', {}, h('b', {}, user.exibicao || user.nome), h('small', {}, 'Supervisão')))];
+      for (const [grupo, ids] of GRUPOS) {
+        itens.push(h('div', { class: 'nav-grupo', role: 'presentation' }, grupo));
+        for (const k of ids) itens.push(h('button', { role: 'tab', type: 'button', 'aria-selected': String(k === id), onclick: () => ir(k) }, h('span', { 'aria-hidden': 'true' }, ICONE[k] || '•'), nome[k]));
+      }
+      tabs.replaceChildren(...itens);
       ov.firstChild.classList.toggle('largo', id === 'geral' || id === 'dash' || id === 'ficha');
       body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
       render[id](body).catch(e => { if (e.status === 401) { fechar(); telaLogin(); } else body.replaceChildren(h('p', { class: 'err' }, e.message)); });
@@ -194,16 +200,16 @@
       } catch (e) { msg.textContent = e.message; }
     }
     const raiz = h('div', {},
-          user.papel === 'atendente' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
+          user.papel === 'atendente' ? h('div', { class: 'psec' }, h('div', { class: 'sec', style: 'margin-top:0' }, '✏️ Apelido'),
             h('label', { class: 'f' }, user.apelidoPedido ? `Aguardando aprovação: ${user.apelidoPedido}` : (user.apelido ? 'Pedir troca de apelido' : 'Escolha seu apelido'), apel),
             h('p', { class: 'muted', style: 'margin:4px 0 0' }, trava ? `🔒 Seu apelido só pode ser trocado a partir de ${trava}, depois do fim do mês.` : 'É o que aparece para o time no ranking. A supervisão aprova antes de valer. Depois de aprovado, só dá para trocar no mês seguinte.')) : '',
-          user.papel === 'admin' ? h('div', {}, h('div', { class: 'sec', style: 'margin-top:0' }, 'Apelido'),
+          user.papel === 'admin' ? h('div', { class: 'psec' }, h('div', { class: 'sec', style: 'margin-top:0' }, '✏️ Apelido'),
             h('label', { class: 'f' }, 'Seu apelido', apel),
             h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'É o nome que aparece nos seus comentários no mural. Vale na hora e você pode trocar quando quiser. Em branco, aparece o nome do cadastro.')) : '',
-          h('div', { class: 'sec', style: user.papel === 'atendente' || user.papel === 'admin' ? '' : 'margin-top:0' }, 'Avatar'),
-          h('div', { class: 'row', style: 'align-items:flex-start' }, prev, h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores)),
-          h('div', { class: 'sec' }, 'Trocar senha (opcional)'),
-          h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete)),
+          h('div', { class: 'psec' }, h('div', { class: 'sec', style: 'margin-top:0' }, '🎭 Avatar'),
+            h('div', { class: 'row', style: 'align-items:flex-start' }, h('div', { class: 'prev-av' }, prev), h('div', { style: 'flex:1;min-width:220px;display:grid;gap:10px' }, emojis, cores))),
+          h('div', { class: 'psec' }, h('div', { class: 'sec', style: 'margin-top:0' }, '🔑 Trocar senha (opcional)'),
+            h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Senha atual', atual), h('label', { class: 'f' }, 'Nova senha', nova), h('label', { class: 'f' }, 'Repita a nova senha', repete))),
           user.papel === 'atendente' ? h('p', { class: 'muted', style: 'font-size:12px;margin:12px 0 0' }, 'ℹ️ A supervisão vê quando você acessou a plataforma (último acesso e dias de uso).') : '',
           msg, h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: salvar }, 'Salvar')));
     desenha();
