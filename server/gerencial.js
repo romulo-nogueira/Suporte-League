@@ -32,13 +32,18 @@ function agregar(es) {
 
 const mesAnterior = mes => { const [a, m] = mes.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
 
-async function painelGerencial(store, mes) {
+/** `dias` (opcional): lista de datas escolhidas na tela. Quando vem, os números do mês usam SÓ esses dias (mesmo que o calendário do ranking os
+ *  tenha desconsiderado); sem ela vale o calendário do ranking. */
+async function painelGerencial(store, mes, dias = null) {
   const atendentes = (await store.listarAtendentes()).filter(u => u.ativo);
   const ids = new Set(atendentes.map(u => u.id));
   const hojeStr = hoje();
   const configs = await store.listarConfigs();
   const dasSemanas = (await store.entradas(limitesDoMes(mes))).filter(e => ids.has(e.userId));
-  const doMes = dasSemanas.filter(e => e.data.startsWith(mes));
+  const escolhidos = dias ? new Set(dias) : null;
+  const doMes = escolhidos
+    ? (await store.entradasBrutas({ desde: mes + '-01', ate: mes + '-31' })).filter(e => ids.has(e.userId) && escolhidos.has(e.data))
+    : dasSemanas.filter(e => e.data.startsWith(mes));
   const bonusMes = (await store.listarBonus({ desde: mes + '-01', ate: mes + '-31' })).filter(b => ids.has(b.userId));
   const P = pontosPorUsuario(doMes, bonusMes, missoesPagasNoMes(missoesSemanais(dasSemanas, configs, hojeStr), mes));
   const niveisMes = await store.niveisDoMes(mes);
@@ -75,7 +80,7 @@ async function painelGerencial(store, mes) {
   for (const p of pessoas) niveis[p.nivel.nome] = { n: ((niveis[p.nivel.nome] || {}).n || 0) + 1, cor: p.nivel.cor };
 
   return {
-    mes, geradoEm: new Date().toISOString(),
+    mes, geradoEm: new Date().toISOString(), diasEscolhidos: dias ? [...escolhidos].sort() : null,
     metas: Object.fromEntries(Scoring.indicadoresDe(cfg).map(k => [k, { nome: cfg.indicadores[k].nome, meta: cfg.indicadores[k].meta }])),
     time: { ...time, atendentes: pessoas.length, comLancamento: pessoas.filter(p => p.lancamentos).length, semLancamento: pessoas.filter(p => !p.lancamentos).map(p => p.apelido), pontosTotais, pontosMedios: pessoas.length ? r1(pontosTotais / pessoas.length) : 0, bonus: r1(bonusMes.reduce((s, b) => s + b.pontos, 0)) },
     anterior: { mes: mesAnterior(mes), atend: ant.atend, qual: ant.qual, csat: ant.csat, fcr: ant.fcr, tma: ant.tma, lancamentos: ant.lancamentos },

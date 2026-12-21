@@ -13,11 +13,12 @@
   const dm = d => d.slice(8) + '/' + d.slice(5, 7);
   const mesBR = m => m.split('-').reverse().join('/');
   let mesSel = null;   // o mês escolhido vale para as duas abas
+  let diasDash = null, diasDashMes = null;   // dias escolhidos só para o Dashboard (null = os que contam no ranking)
 
-  async function carregar() {
+  async function carregar(dias) {
     const { api, hoje } = window.UI;
     if (!mesSel) mesSel = hoje().slice(0, 7);
-    return api('GET', '/admin/gerencial?mes=' + encodeURIComponent(mesSel));
+    return api('GET', '/admin/gerencial?mes=' + encodeURIComponent(mesSel) + (dias ? '&dias=' + dias.join(',') : ''));
   }
   function seletor(refaz) {
     const { h, hoje } = window.UI;
@@ -165,9 +166,48 @@
     return h('div', { class: 'card span-todas' }, h('b', {}, 'Avaliações por atendente'), h('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 8px' }, 'Quantidade de notas recebidas no mês. Filtre por avaliação para ver quem mais recebeu cada nota.'), chips, lista, resumo);
   }
 
-  async function dashboard(root) {
+  /* ---------- Dashboard: escolher os dias que entram nos números desta aba ---------- */
+  async function painelDias(aplicar) {
+    const { h, api } = window.UI;
+    const c = await api('GET', '/admin/calendario?mes=' + mesSel);
+    const comDados = c.dias.map(d => d.data), dados = Object.fromEntries(c.dias.map(d => [d.data, d]));
+    let sel = new Set(diasDash || comDados.filter(d => !c.excluidos.includes(d)));
+    const [a, m] = mesSel.split('-').map(Number), total = new Date(a, m, 0).getDate(), inicio = new Date(a, m - 1, 1).getDay();
+    const dia = n => mesSel + '-' + String(n).padStart(2, '0');
+    let desde = 1;
+    const caixa = h('div', { class: 'card', style: 'margin-bottom:12px' });
+    function desenha() {
+      const cel = Array.from({ length: inicio }, () => h('span', { class: 'cal-vazio' }));
+      for (let n = 1; n <= total; n++) {
+        const d = dia(n), x = dados[d], fora = x && !sel.has(d);
+        cel.push(h('button', { type: 'button', class: 'cal-dia' + (fora ? ' fora' : '') + (x ? '' : ' sem'), disabled: !x, 'aria-pressed': String(!!x && !fora),
+          title: x ? `${x.lancamentos} lançamento(s)` + (c.excluidos.includes(d) ? ' · desconsiderado no ranking' : '') : 'Sem lançamentos', onclick: () => { if (sel.has(d)) sel.delete(d); else sel.add(d); desenha(); } },
+          h('b', {}, String(n)), h('small', {}, x ? (c.excluidos.includes(d) ? 'fora do rank' : `${x.lancamentos} lanç.`) : '–')));
+      }
+      const doDia = h('select', { 'aria-label': 'A partir do dia', onchange: e => { desde = Number(e.target.value); } }, Array.from({ length: total }, (_, i) => h('option', { value: String(i + 1), selected: i + 1 === desde }, 'dia ' + (i + 1))));
+      caixa.replaceChildren(
+        h('b', {}, 'Dias considerados nesta aba'),
+        h('p', { class: 'muted', style: 'margin:2px 0 8px' }, 'Marque os dias que entram nos números do Dashboard (FCR, CSAT, TMA, volume, pontos…). Vale só aqui: o ranking continua usando o calendário "Dias do ranking".'),
+        h('div', { class: 'cal' }, ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => h('span', { class: 'cal-sem' }, x)), cel),
+        h('div', { class: 'row', style: 'align-items:end;gap:10px;flex-wrap:wrap;margin-top:10px' },
+          h('label', { class: 'f', style: 'margin:0' }, 'A partir do', doDia),
+          h('button', { class: 'btn', type: 'button', onclick: () => { sel = new Set(comDados.filter(d => Number(d.slice(8)) >= desde)); desenha(); } }, 'Marcar a partir daí'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { sel = new Set(comDados); desenha(); } }, 'Todos os dias'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { diasDash = null; aplicar(); } }, 'Voltar ao padrão do ranking'),
+          h('span', { style: 'margin-left:auto' }),
+          h('span', { class: 'muted' }, `${[...sel].filter(d => dados[d]).length} de ${comDados.length} dia(s)`),
+          h('button', { class: 'btn primary', type: 'button', disabled: !sel.size, onclick: () => { diasDash = [...sel].filter(d => dados[d]).sort(); aplicar(); } }, 'Aplicar ao Dashboard')));
+    }
+    desenha();
+    return caixa;
+  }
+
+  async function dashboard(root, abrirDias = false) {
     const { h } = window.UI;
-    const g = await carregar(), t = g.time, a = g.anterior;
+    if (diasDashMes !== mesSel) { diasDash = null; diasDashMes = mesSel; }
+    const g = await carregar(diasDash), t = g.time, a = g.anterior;
+    const refaz = (abrir = false) => dashboard(root, abrir).catch(e => root.replaceChildren(h('p', { class: 'err' }, e.message)));
+    const painel = abrirDias ? await painelDias(() => refaz(false)) : '';
     const kpi = (titulo, valor, extra) => h('div', { class: 'card kpi' }, h('div', { class: 'muted' }, titulo), h('div', { class: 'big' }, valor), h('div', { style: 'font-size:12px' }, extra));
     const cartao = (titulo, corpo, nota) => h('div', { class: 'card' }, h('b', {}, titulo), nota ? h('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 6px' }, nota) : '', corpo);
     const com = g.pessoas.filter(p => p.lancamentos);
@@ -177,8 +217,11 @@
     const cobertura = t.atendentes ? Math.round(t.comLancamento / t.atendentes * 100) : 0;
 
     root.replaceChildren(
-      h('div', { class: 'row', style: 'justify-content:space-between;align-items:end;margin-bottom:12px;flex-wrap:wrap;gap:10px' }, seletor(() => dashboard(root).catch(e => root.replaceChildren(h('p', { class: 'err' }, e.message)))),
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:end;margin-bottom:12px;flex-wrap:wrap;gap:10px' }, seletor(() => refaz(false)),
+        h('button', { class: 'btn', type: 'button', 'aria-expanded': String(abrirDias), onclick: () => refaz(!abrirDias) }, '📅 Dias considerados: ' + (diasDash ? `${diasDash.length} escolhido(s)` : 'padrão do ranking')),
         h('span', { class: 'muted' }, `Painel gerencial · ${mesBR(g.mes)} · ${t.dias} dia(s) com lançamento`)),
+      painel,
+      diasDash ? h('div', { class: 'aviso' }, 'Filtro de dias ativo: os números abaixo usam só os dias escolhidos (' + diasDash.map(dm).join(', ') + ').') : '',
       !t.lancamentos ? h('div', { class: 'aviso' }, 'Ainda não há lançamentos neste mês.') : '',
       h('div', { class: 'kpis' },
         kpi('Volume atendido (OPA)', fmt(t.atend, 0), delta(t.atend, a.atend, 0)),
