@@ -245,7 +245,7 @@
         cartao('Distribuição das notas', h('div', { class: 'barras' }, [5, 4, 3, 2, 1].map(k => h('div', { class: 'barra' }, h('span', { class: 'rot' }, k + ' ★'), h('span', { class: 'trilho' }, h('span', { class: 'fill', style: `width:${n[k] / maxN * 100}%;background:${coresNota[k]}` })), h('span', { class: 'qtd' }, `${n[k]} · ${t.avaliacoes ? fmt(n[k] / t.avaliacoes * 100, 0) : 0}%`)))), `${t.avaliacoes} avaliações no mês`),
         cartao('CSAT por pessoa', ranking(top('csat'), v => fmt(v, 2), 'var(--warn)', (g.metas.csat || {}).meta), 'Marca: meta'),
         cartao('Qualidade de registro por pessoa', ranking(top('qual'), v => fmt(v, 1) + '%', 'var(--good)', (g.metas.qual || {}).meta), 'Marca: meta'),
-        cartao('FCR por pessoa', ranking(top('fcr'), v => fmt(v, 1) + '%', 'var(--accent)', (g.metas.fcr || {}).meta), 'Marca: meta'),
+        cartao('FCR por pessoa', ranking(top('fcr'), v => fmt(v, 1) + '%', 'var(--accent)', (g.metas.fcr || {}).meta), 'Registros no IXC que não geraram OS ÷ registros · marca: meta'),
         cartao('TMA por pessoa', ranking(top('tma', true), mmss, 'var(--bad)', (g.metas.tma || {}).meta), 'Menor é melhor · marca: meta'),
         cartao('Equipe por nível', h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' }, Object.entries(g.niveis).map(([nome, v]) => h('span', { class: 'tag', style: `border-color:${v.cor};color:${v.cor}` }, `◆ ${nome}: ${v.n}`))), 'Pessoas por nível de temporada'),
         t.semLancamento.length ? cartao('Sem lançamento no mês', h('p', { style: 'margin:0' }, t.semLancamento.join(', '))) : ''));
