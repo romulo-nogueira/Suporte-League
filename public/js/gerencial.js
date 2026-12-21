@@ -132,6 +132,39 @@
     return h('span', { class: bom ? 'good' : 'bad' }, (dif > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(dif), d) + ' vs mês anterior');
   };
 
+  /* ---------- Avaliações por atendente, com filtro por nota ---------- */
+  const NOTAS = [5, 4, 3, 2, 1];
+  const COR_NOTA = { 5: 'var(--good)', 4: '#7BC47F', 3: 'var(--warn)', 2: '#E58A3D', 1: 'var(--bad)' };
+  function cartaoNotas(pessoas, time) {
+    const { h } = window.UI;
+    let filtro = 'todas';
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrar por avaliação' });
+    const lista = h('div', { class: 'notas-pessoa' });
+    const resumo = h('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' });
+    const base = pessoas.filter(p => p.avaliacoes > 0);
+    const semAval = pessoas.filter(p => p.lancamentos && !p.avaliacoes).map(p => p.apelido);
+    function desenha() {
+      const k = filtro === 'todas' ? null : Number(filtro);
+      chips.replaceChildren(...[['todas', 'Todas'], ...NOTAS.map(n => [String(n), n + ' ★'])].map(([v, rot]) =>
+        h('button', { type: 'button', class: 'chip' + (v === filtro ? ' on' : ''), 'aria-pressed': String(v === filtro), onclick: () => { filtro = v; desenha(); } }, rot)));
+      const itens = [...base].sort((a, b) => (k ? b.notas[k] - a.notas[k] : b.avaliacoes - a.avaliacoes) || a.apelido.localeCompare(b.apelido, 'pt-BR'));
+      const max = Math.max(...itens.map(p => (k ? p.notas[k] : p.avaliacoes)), 1);
+      lista.replaceChildren(...itens.map(p => h('div', { class: 'np-linha' },
+        h('span', { class: 'rot', title: p.nome }, p.apelido),
+        h('span', { class: 'trilho' }, k
+          ? h('span', { class: 'fill', style: `width:${p.notas[k] / max * 100}%;background:${COR_NOTA[k]}` })
+          : NOTAS.map(n => p.notas[n] ? h('span', { class: 'seg', title: `${n} ★: ${p.notas[n]}`, style: `width:${p.notas[n] / max * 100}%;background:${COR_NOTA[n]}` }) : '')),
+        h('span', { class: 'qtd' }, k ? `${p.notas[k]} (${Math.round(p.notas[k] / p.avaliacoes * 100)}%)` : String(p.avaliacoes)),
+        k ? '' : h('span', { class: 'np-det' }, NOTAS.map(n => h('span', { style: `color:${COR_NOTA[n]}` }, `${n}★ ${p.notas[n]}`))))));
+      if (!itens.length) lista.replaceChildren(h('p', { class: 'muted' }, 'Nenhuma avaliação neste mês.'));
+      const tot = time.avaliacoes;
+      resumo.textContent = (k ? `Time: ${time.notas[k]} nota(s) ${k} ★ de ${tot} avaliações (${tot ? Math.round(time.notas[k] / tot * 100) : 0}%)` : `Time: ${tot} avaliações · ` + NOTAS.map(n => `${n}★ ${time.notas[n]}`).join(' · '))
+        + (semAval.length ? ` · Sem avaliações: ${semAval.join(', ')}` : '');
+    }
+    desenha();
+    return h('div', { class: 'card span-todas' }, h('b', {}, 'Avaliações por atendente'), h('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 8px' }, 'Quantidade de notas recebidas no mês. Filtre por avaliação para ver quem mais recebeu cada nota.'), chips, lista, resumo);
+  }
+
   async function dashboard(root) {
     const { h } = window.UI;
     const g = await carregar(), t = g.time, a = g.anterior;
@@ -165,6 +198,7 @@
         cartao('CSAT por dia', linha(g.serie, 'csat', (g.metas.csat || {}).meta, v => fmt(v, 1), 'var(--warn)'), t.diasSemCsat ? `${t.diasSemCsat} lançamento(s) sem avaliação não entram na média` : 'Média das notas do dia'),
         cartao('FCR por dia', linha(g.serie, 'fcr', (g.metas.fcr || {}).meta, v => fmt(v, 0) + '%', 'var(--accent)')),
         cartao('TMA por dia', linha(g.serie, 'tma', (g.metas.tma || {}).meta, mmss, 'var(--bad)'), 'Menor é melhor'),
+        cartaoNotas(g.pessoas, t),
         cartao('Distribuição das notas', h('div', { class: 'barras' }, [5, 4, 3, 2, 1].map(k => h('div', { class: 'barra' }, h('span', { class: 'rot' }, k + ' ★'), h('span', { class: 'trilho' }, h('span', { class: 'fill', style: `width:${n[k] / maxN * 100}%;background:${coresNota[k]}` })), h('span', { class: 'qtd' }, `${n[k]} · ${t.avaliacoes ? fmt(n[k] / t.avaliacoes * 100, 0) : 0}%`)))), `${t.avaliacoes} avaliações no mês`),
         cartao('CSAT por pessoa', ranking(top('csat'), v => fmt(v, 2), 'var(--warn)', (g.metas.csat || {}).meta), 'Marca: meta'),
         cartao('Qualidade de registro por pessoa', ranking(top('qual'), v => fmt(v, 1) + '%', 'var(--good)', (g.metas.qual || {}).meta), 'Marca: meta'),

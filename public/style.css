@@ -722,3 +722,19 @@ body:has(#app) { background: radial-gradient(900px 420px at 15% -5%, color-mix(i
   #app .acoes.aberto { display: flex; }
   #app .acoes .btn { width: 100%; justify-content: flex-start; min-height: 44px; }
 }
+
+/* dashboard: avaliações por atendente */
+.span-todas { grid-column: 1 / -1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.chip:hover { border-color: var(--accent); color: var(--ink); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notas-pessoa { display: grid; gap: 4px; }
+.np-linha { display: grid; grid-template-columns: minmax(70px, 140px) minmax(0, 1fr) 76px auto; align-items: center; gap: 10px; font-size: 12.5px; }
+.np-linha .rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.np-linha .trilho { display: flex; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--line) 55%, transparent); overflow: hidden; }
+.np-linha .fill, .np-linha .seg { height: 100%; transition: width .3s; }
+.np-linha .qtd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.np-det { display: flex; gap: 8px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) { .np-linha { grid-template-columns: minmax(56px, 80px) minmax(0, 1fr) 82px; } .np-linha .qtd { white-space: nowrap; } .np-det { grid-column: 2 / -1; flex-wrap: wrap; } }
