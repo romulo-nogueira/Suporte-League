@@ -282,7 +282,51 @@ class Store {
   }
 
   /* ----- lançamentos ----- */
-  entradas(filtro) { return this.d.listEntries(filtro); }
+  /** Lançamentos que CONTAM no ranking: tira os dias desconsiderados pela supervisão (indisponibilidade, período fora do cálculo…). */
+  async entradas(filtro) {
+    const ex = await this._diasExcluidos(), todas = await this.d.listEntries(filtro);
+    return ex.size ? todas.filter(e => !ex.has(e.data)) : todas;
+  }
+  /** Todos os lançamentos, inclusive de dias desconsiderados (tela de lançamento, conferência). */
+  entradasBrutas(filtro) { return this.d.listEntries(filtro); }
+
+  /* ----- calendário do ranking: dias que não entram na pontuação, no pódio nem nos painéis ----- */
+  async _diasExcluidos() {
+    if (!this._excl) this._excl = new Set((await this.d.listDiasExcluidos()).flatMap(x => x.dias || []));
+    return this._excl;
+  }
+  async diasExcluidosDoMes(mes) { return [...(await this._diasExcluidos())].filter(d => d.startsWith(mes + '-')).sort(); }
+  /** Troca a lista de dias desconsiderados do mês (lista vazia = todos os dias contam). */
+  async salvarDiasExcluidos(mes, dias) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
+    if (!Array.isArray(dias) || dias.length > 31) return { erro: 'Lista de dias inválida.' };
+    const lista = [...new Set(dias.map(String))].sort();
+    if (lista.some(d => !DATA_RE.test(d) || !d.startsWith(mes + '-'))) return { erro: 'Há dia fora do mês escolhido.' };
+    await this.d.saveDiasExcluidos({ mes, dias: lista, atualizadoEm: new Date().toISOString() });
+    this._excl = null;
+    return { ok: true, mes, excluidos: lista };
+  }
+  /** Calendário do mês para a tela: por dia, quantos lançamentos e quantas linhas da base do IXC existem. */
+  async calendarioDoMes(mes) {
+    const f = { desde: mes + '-01', ate: mes + '-31' }, cont = {};
+    const soma = (lista, campo) => { for (const x of lista) { (cont[x.data] = cont[x.data] || { data: x.data, lancamentos: 0, ixc: 0 })[campo]++; } };
+    soma(await this.d.listEntries(f), 'lancamentos'); soma(await this.d.listIxc(f), 'ixc');
+    return { mes, excluidos: await this.diasExcluidosDoMes(mes), dias: Object.values(cont).sort((a, b) => a.data.localeCompare(b.data)) };
+  }
+  /** Recalcula o FCR (e os pontos) dos lançamentos do mês a partir da base do IXC importada: FCR = registros sem OS ÷ registros. */
+  async recalcularFcr(mes) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) return { erro: 'Mês inválido.' };
+    const f = { desde: mes + '-01', ate: mes + '-31' };
+    const res = { recalculados: 0, iguais: 0, semLancamento: 0, erros: [] };
+    for (const x of await this.d.listIxc(f)) {
+      const e = (await this.d.listEntries({ data: x.data, userId: x.userId }))[0];
+      if (!e) { res.semLancamento++; continue; }
+      if (e.registros === x.registros && Math.abs(e.fcr - x.fcr) < 0.05 && e.os != null) { res.iguais++; continue; }
+      const r = await this.lancar(x.data, x.userId, { tmaSeg: e.tmaSeg, notas: e.notas, fcr: x.fcr, atend: e.atend, registros: x.registros });
+      if (r.erro) res.erros.push(`${x.data}: ${r.erro}`); else res.recalculados++;
+    }
+    return { ok: true, ...res };
+  }
   /** Os pontos são gravados com a meta vigente no dia do lançamento: mudar a meta depois não reescreve o passado. */
   async lancar(data, userId, d) {
     if (!DATA_RE.test(data)) return { erro: 'Data inválida.' };

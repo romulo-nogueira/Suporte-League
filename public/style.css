@@ -738,3 +738,15 @@ body:has(#app) { background: radial-gradient(900px 420px at 15% -5%, color-mix(i
 .np-linha .qtd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .np-det { display: flex; gap: 8px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { .np-linha { grid-template-columns: minmax(56px, 80px) minmax(0, 1fr) 82px; } .np-linha .qtd { white-space: nowrap; } .np-det { grid-column: 2 / -1; flex-wrap: wrap; } }
+
+/* calendário do ranking */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
+.cal-sem { text-align: center; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.cal-dia { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer; transition: transform .12s, border-color .15s, background .15s; }
+.cal-dia b { font-size: 15px; }
+.cal-dia small { font-size: 10.5px; color: var(--muted); }
+.cal-dia:hover { transform: translateY(-2px); border-color: var(--accent); }
+.cal-dia.sem { opacity: .6; }
+.cal-dia.fora { background: color-mix(in srgb, var(--bad) 14%, var(--card)); border-color: var(--bad); }
+.cal-dia.fora b { text-decoration: line-through; color: var(--bad); }
+.cal-dia:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
