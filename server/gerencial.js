@@ -18,6 +18,10 @@ function agregar(es) {
   const comReg = es.filter(e => e.registros != null);
   const atendReg = comReg.reduce((s, e) => s + e.atend, 0);
   const registros = comReg.reduce((s, e) => s + e.registros, 0);
+  // FCR pela definição do IXC: registros que NÃO viraram OS ÷ registros (não depende do volume do OPA).
+  // Com a base importada usa as OS reais; sem ela, deriva do FCR lançado no dia (sem OS = registros × FCR).
+  const semOs = e => (e.os != null ? e.registros - e.os : e.registros * (e.fcr / 100));
+  const comRegistros = es.filter(e => e.registros > 0), regTotal = comRegistros.reduce((sum, e) => sum + e.registros, 0);
   const pond = f => (atend ? es.reduce((s, e) => s + f(e) * e.atend, 0) / atend : es.length ? es.reduce((s, e) => s + f(e), 0) / es.length : null);
   return {
     lancamentos: es.length, dias: new Set(es.map(e => e.data)).size, atend, registros: comReg.length ? registros : null,
@@ -25,7 +29,7 @@ function agregar(es) {
     os: es.some(e => e.os != null) ? es.reduce((s, e) => s + (e.os || 0), 0) : null,   // só dos lançamentos com a base do IXC importada
     osRegistros: es.filter(e => e.os != null).reduce((s, e) => s + e.registros, 0),
     csat: aval ? r2(Scoring.csatMedia(notas)) : null, avaliacoes: aval, notas,
-    fcr: es.length ? r1(pond(e => e.fcr)) : null, tma: es.length ? Math.round(pond(e => e.tmaSeg)) : null,
+    fcr: regTotal ? r1(comRegistros.reduce((sum, e) => sum + semOs(e), 0) / regTotal * 100) : es.length ? r1(pond(e => e.fcr)) : null, tma: es.length ? Math.round(pond(e => e.tmaSeg)) : null,
     diasSemCsat: es.filter(e => !S5.some(k => e.notas[k] > 0)).length
   };
 }
