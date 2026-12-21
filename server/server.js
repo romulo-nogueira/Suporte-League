@@ -323,10 +323,16 @@ async function api(req, res, url) {
       const r = await store.importarIxc(b.linhas, b.vinculos);
       return resposta(res, r);
     }
+    if (rota === 'GET /api/admin/calendario') return json(res, 200, await store.calendarioDoMes(validaMes(url)));
+    if (rota === 'PUT /api/admin/calendario') {
+      const b = await corpo(req);
+      return resposta(res, await store.salvarDiasExcluidos(String(b.mes || ''), b.excluidos));
+    }
+    if (rota === 'POST /api/admin/calendario/recalcular-fcr') return resposta(res, await store.recalcularFcr(String((await corpo(req)).mes || '')));
     if (rota === 'GET /api/admin/lancamentos') {
       const data = url.searchParams.get('data') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw erro(400, 'Data inválida.');
-      return json(res, 200, { data, config: await store.configNaData(data), lancamentos: await store.entradas({ data }), ixc: await store.listarIxc({ data }) });
+      return json(res, 200, { data, config: await store.configNaData(data), lancamentos: await store.entradasBrutas({ data }), ixc: await store.listarIxc({ data }) });
     }
     if (rota === 'PUT /api/admin/lancamentos') {
       const b = await corpo(req);

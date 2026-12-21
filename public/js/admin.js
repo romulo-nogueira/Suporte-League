@@ -8,11 +8,11 @@
   /** Administrador: um único botão ("Meu perfil") abre este painel; a 1ª aba é o perfil e as demais são as ferramentas de controle. */
   function abrirAdmin(user) {
     const prevFocus = document.activeElement;
-    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
+    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['cal', 'Dias do ranking'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-lateral', role: 'tablist', 'aria-orientation': 'vertical' });
-    const GRUPOS = [['Você', ['perfil']], ['Operação', ['lanc', 'ixc']], ['Análises', ['geral', 'ficha', 'dash']], ['Regras e prêmios', ['metas', 'bonus', 'missoes', 'premios']], ['Equipe e acesso', ['mural', 'acessos', 'atend']]];
-    const ICONE = { perfil: '👤', lanc: '✍️', ixc: '📥', geral: '📊', ficha: '🧑‍💼', dash: '📈', metas: '🎯', bonus: '🎁', missoes: '🚀', premios: '🏆', mural: '💬', acessos: '👀', atend: '👥' };
+    const GRUPOS = [['Você', ['perfil']], ['Operação', ['lanc', 'ixc', 'cal']], ['Análises', ['geral', 'ficha', 'dash']], ['Regras e prêmios', ['metas', 'bonus', 'missoes', 'premios']], ['Equipe e acesso', ['mural', 'acessos', 'atend']]];
+    const ICONE = { perfil: '👤', lanc: '✍️', ixc: '📥', cal: '📅', geral: '📊', ficha: '🧑‍💼', dash: '📈', metas: '🎯', bonus: '🎁', missoes: '🚀', premios: '🏆', mural: '💬', acessos: '👀', atend: '👥' };
     const fechar = () => { ov.remove(); window.dispatchEvent(new Event('ranking:atualizar')); document.removeEventListener('keydown', onKey); prevFocus && prevFocus.focus && prevFocus.focus(); };
     const onKey = e => { if (e.key === 'Escape') fechar(); };
     /* celular: o menu vira uma gaveta aberta pelo botão ☰ (no computador fica fixo à esquerda) */
@@ -26,7 +26,7 @@
     let fichaAbrir = null;   // ao clicar numa pessoa da Visão geral, abre a ficha dela
     const render = {
       perfil: async root => { root.replaceChildren(perfilConteudo(user, fechar, () => location.reload())); },
-      lanc: abaLancamento, ixc: abaIxc, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, acessos: abaAcessos, atend: abaAtendentes
+      lanc: abaLancamento, ixc: abaIxc, cal: abaCalendario, geral: r => window.Gerencial.visaoGeral(r, id => { fichaAbrir = id; ir('ficha'); }), ficha: r => { const id = fichaAbrir; fichaAbrir = null; return window.Gerencial.ficha(r, id); }, dash: r => window.Gerencial.dashboard(r), metas: abaMetas, premios: abaPremios, bonus: abaBonus, missoes: abaMissoes, mural: async root => { root.replaceChildren(muralCard(true)); }, acessos: abaAcessos, atend: abaAtendentes
     };
     function ir(id) {
       const nome = Object.fromEntries(abas), itens = [h('div', { class: 'nav-eu' }, avatar(user, 42), h('div', {}, h('b', {}, user.exibicao || user.nome), h('small', {}, 'Supervisão')))];
@@ -119,6 +119,62 @@
 
   /* ----- premiação do mês: prêmios por colocação (até 10), cada um com chave de ativação ----- */
   /* ---------- aba "Acessos": quem está online, quantos acessos e o uso por pessoa ---------- */
+  /* ---------- calendário do ranking: escolhe quais dias entram no cálculo (pontos, pódio e painéis) ---------- */
+  async function abaCalendario(root) {
+    let mes = hoje().slice(0, 7), salvo = [], marcados = new Set(), dados = {}, desdeDia = 1;
+    const box = h('div');
+    const dataBR = d => d.split('-').reverse().join('/');
+    async function carrega() {
+      const c = await api('GET', '/admin/calendario?mes=' + mes);
+      salvo = c.excluidos; marcados = new Set(c.excluidos); dados = Object.fromEntries(c.dias.map(d => [d.data, d]));
+      desenha();
+    }
+    const alterado = () => marcados.size !== salvo.length || salvo.some(d => !marcados.has(d));
+    function desenha() {
+      const [a, m] = mes.split('-').map(Number), total = new Date(a, m, 0).getDate(), inicio = new Date(a, m - 1, 1).getDay();
+      const dia = n => mes + '-' + String(n).padStart(2, '0');
+      const celulas = Array.from({ length: inicio }, () => h('span', { class: 'cal-vazio' }));
+      for (let n = 1; n <= total; n++) {
+        const d = dia(n), x = dados[d], fora = marcados.has(d);
+        celulas.push(h('button', { type: 'button', class: 'cal-dia' + (fora ? ' fora' : '') + (x ? '' : ' sem'), 'aria-pressed': String(fora),
+          'aria-label': `${dataBR(d)}: ${fora ? 'não conta no ranking' : 'conta no ranking'}`, title: x ? `${x.lancamentos} lançamento(s) · ${x.ixc} linha(s) da base do IXC` : 'Sem lançamentos neste dia',
+          onclick: () => { if (fora) marcados.delete(d); else marcados.add(d); desenha(); } },
+          h('b', {}, String(n)), h('small', {}, x ? `${x.lancamentos} lanç.` : '–')));
+      }
+      const contam = Object.keys(dados).filter(d => !marcados.has(d)).length;
+      const aPartir = h('select', { 'aria-label': 'Considerar a partir do dia', onchange: e => { desdeDia = Number(e.target.value); } }, Array.from({ length: total }, (_, i) => h('option', { value: String(i + 1), selected: i + 1 === desdeDia }, 'dia ' + (i + 1))));
+      box.replaceChildren(
+        h('div', { class: 'row', style: 'align-items:end;gap:12px;flex-wrap:wrap' },
+          h('label', { class: 'f', style: 'margin:0;max-width:190px' }, 'Mês', h('input', { type: 'month', value: mes, max: hoje().slice(0, 7), onchange: e => { if (e.target.value) { mes = e.target.value; carrega().catch(erroTela); } } })),
+          h('label', { class: 'f', style: 'margin:0' }, 'Considerar a partir do', aPartir),
+          h('button', { class: 'btn', type: 'button', onclick: () => { const n = Number(aPartir.value); marcados = new Set(Array.from({ length: n - 1 }, (_, i) => dia(i + 1))); desenha(); } }, 'Aplicar'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { marcados = new Set(); desenha(); } }, 'Todos os dias contam')),
+        h('p', { class: 'muted' }, 'Toque nos dias para tirá-los do cálculo (pontos, pódio, painéis e conquistas). Os lançamentos continuam guardados e voltam a valer se você desmarcar o dia.'),
+        h('div', { class: 'cal' }, ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => h('span', { class: 'cal-sem' }, x)), celulas),
+        h('div', { class: 'row', style: 'align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px' },
+          h('span', { class: 'muted' }, `${contam} dia(s) com lançamento contam · ${marcados.size} desconsiderado(s)` + (marcados.size ? ': ' + [...marcados].sort().map(d => d.slice(8)).join(', ') : '')),
+          h('span', { style: 'margin-left:auto' }),
+          alterado() ? h('span', { class: 'tag' }, 'alterações não salvas') : '',
+          h('button', { class: 'btn primary', type: 'button', disabled: !alterado(), onclick: salvar }, 'Salvar calendário')),
+        h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Recalcular o FCR'),
+          h('p', { class: 'muted' }, 'Refaz o FCR e os pontos dos lançamentos do mês com a base do IXC importada (FCR = registros sem OS ÷ registros). Use depois de importar uma base nova ou corrigida.'),
+          h('button', { class: 'btn', type: 'button', onclick: recalcular }, 'Recalcular FCR deste mês')));
+    }
+    async function salvar() {
+      try { await api('PUT', '/admin/calendario', { mes, excluidos: [...marcados].sort() }); toast('Calendário salvo. O ranking já usa os dias escolhidos.'); await carrega(); } catch (e) { toast(e.message); }
+    }
+    async function recalcular() {
+      if (alterado() && !confirm('Há alterações não salvas no calendário. Recalcular mesmo assim?')) return;
+      try {
+        const r = await api('POST', '/admin/calendario/recalcular-fcr', { mes });
+        toast(`FCR recalculado: ${r.recalculados} lançamento(s) atualizado(s), ${r.iguais} já estavam certos` + (r.semLancamento ? `, ${r.semLancamento} linha(s) da base sem lançamento` : '') + (r.erros.length ? `. Erros: ${r.erros.length}` : '.'));
+      } catch (e) { toast(e.message); }
+    }
+    const erroTela = e => box.replaceChildren(h('p', { class: 'err' }, e.message));
+    root.replaceChildren(box);
+    await carrega();
+  }
+
   async function abaAcessos(root) {
     let mes = hoje().slice(0, 7), timer = null;
     const box = h('div');
