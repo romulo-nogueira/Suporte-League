@@ -339,7 +339,9 @@
         for (const k of [1, 2, 3, 4, 5]) el['n' + k].value = reg.notas[k];
         el.fcr.value = reg.fcr; el.atend.value = reg.atend; el.registros.value = reg.registros != null ? reg.registros : '';
       }
-      else if (L.ixc.has(u.id)) { const x = L.ixc.get(u.id); el.fcr.value = x.fcr; el.registros.value = x.registros; }
+      const doIxc = L.ixc.get(u.id);   // com a base do IXC importada, FCR e registros vêm dela (e não podem ser digitados)
+      if (doIxc) { el.fcr.value = doIxc.fcr; el.registros.value = doIxc.registros; }
+      el.fcr.readOnly = el.registros.readOnly = !!doIxc;
       const base = L.ixc.get(u.id) || (reg && reg.os != null ? { registros: reg.registros, semOs: reg.registros - reg.os } : null);
       if (base) el.osInfo.replaceChildren(h('b', {}, `${base.registros - base.semOs} de ${base.registros} registros viraram OS. `), `FCR = (registros − OS) ÷ registros × 100 = (${base.registros} − ${base.registros - base.semOs}) ÷ ${base.registros} × 100 = ${nf(base.semOs / base.registros * 100, 1)}%`);
       else el.osInfo.hidden = true;
