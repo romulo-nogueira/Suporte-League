@@ -338,16 +338,16 @@ class Store {
       if (!Number.isInteger(n) || n < 0 || n > 100000) return { erro: `Quantidade da nota ${k} inválida.` };
       notas[k] = n;
     }
-    const entrada = { tmaSeg: Number(d.tmaSeg), notas, fcr: Number(d.fcr), atend: Number(d.atend), registros: Number(d.registros) };
+    // Com a base do IXC importada para o dia, FCR e registros SEMPRE vêm dela: FCR = (registros − OS) ÷ registros × 100 (o que foi digitado é ignorado)
+    const x = (await this.d.listIxc({ data, userId }))[0];
+    const entrada = { tmaSeg: Number(d.tmaSeg), notas, fcr: x ? x.fcr : Number(d.fcr), atend: Number(d.atend), registros: x ? x.registros : Number(d.registros) };
     if (!(entrada.tmaSeg > 0) || entrada.tmaSeg > 86400) return { erro: 'Informe o TMA (maior que zero).' };
     if (!(entrada.fcr >= 0 && entrada.fcr <= 100)) return { erro: 'FCR deve ficar entre 0 e 100%.' };
     if (!Number.isInteger(entrada.atend) || entrada.atend < 1 || entrada.atend > 100000) return { erro: 'Informe o volume atendido no OPA (maior que zero).' };
     if (!Number.isInteger(entrada.registros) || entrada.registros < 0 || entrada.registros > 100000) return { erro: 'Informe a quantidade de registros feitos no IXC.' };
     const calc = Scoring.calcular(await this.configNaData(data), entrada);
     if (!calc) return { erro: 'Dados incompletos para calcular os pontos.' };
-    // OS: se a base do IXC importada bate com o que está sendo lançado (mesmos registros e FCR), guarda quantos viraram OS
-    const x = (await this.d.listIxc({ data, userId }))[0];
-    const os = x && x.registros === entrada.registros && Math.abs(x.fcr - entrada.fcr) < 0.05 ? { os: x.registros - x.semOs } : {};
+    const os = x ? { os: x.registros - x.semOs } : {};   // quantos registros viraram OS (só existe com a base do IXC)
     const reg = { data, userId, ...entrada, ...os, csatMedia: calc.csatMedia, ...(calc.semCsat ? { semCsat: true } : {}), pontos: calc.pontos, trava: calc.trava, total: calc.total, atualizadoEm: new Date().toISOString() };
     await this.d.saveEntry(reg);
     return { entrada: reg };

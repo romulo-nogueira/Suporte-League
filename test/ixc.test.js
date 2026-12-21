@@ -48,8 +48,9 @@ const csv = [
   const pa = await painelAtendente(s, ana.id, '2026-12');
   assert.strictEqual(pa.ultimo.valores.os, 1, 'painel do atendente mostra as OS do dia'); assert.strictEqual(pa.mensal.os, 1); assert.strictEqual(pa.mensal.osRegistros, 3);
   assert.strictEqual((await painelGerencial(s, '2026-12')).time.os, 1, 'gerencial soma as OS');
-  await s.lancar('2026-12-01', ana.id, { tmaSeg: 360, notas: { 5: 4 }, fcr: 50, atend: 50, registros: 3 });   // FCR digitado à mão ≠ base: não afirma OS
-  assert.strictEqual((await s.entradas({ data: '2026-12-01', userId: ana.id }))[0].os, undefined, 'só guarda OS quando bate com a base importada');
+  await s.lancar('2026-12-01', ana.id, { tmaSeg: 360, notas: { 5: 4 }, fcr: 50, atend: 50, registros: 3 });   // FCR e registros digitados à mão ≠ base: vale a base do IXC
+  const forcada = (await s.entradas({ data: '2026-12-01', userId: ana.id }))[0];
+  assert.strictEqual(forcada.fcr, 66.7, 'com a base importada o FCR digitado é ignorado'); assert.strictEqual(forcada.registros, 3, 'e os registros também'); assert.strictEqual(forcada.os, 1, 'OS vem da base');
   await s.importarIxc(r.linhas, { 'ANA MARIA SOUZA': ana.id, 'Bruno Lima': bia.id });
   const g = await s.listarIxc({ data: '2026-12-02' });
   assert.strictEqual(g.length, 1); assert.strictEqual(g[0].fcr, 100); assert.strictEqual(g[0].registros, 1);
