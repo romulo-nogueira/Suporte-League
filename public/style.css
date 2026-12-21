@@ -750,3 +750,4 @@ body:has(#app) { background: radial-gradient(900px 420px at 15% -5%, color-mix(i
 .cal-dia.fora { background: color-mix(in srgb, var(--bad) 14%, var(--card)); border-color: var(--bad); }
 .cal-dia.fora b { text-decoration: line-through; color: var(--bad); }
 .cal-dia:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cal-dia:disabled { cursor: default; transform: none; border-color: var(--line); }

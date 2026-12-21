@@ -37,6 +37,13 @@ async function cenario(nome, driver) {
   const cal = await s.calendarioDoMes('2026-11');
   assert.deepStrictEqual(cal.dias.map(d => [d.data, d.lancamentos]), [['2026-11-05', 2], ['2026-11-10', 2], ['2026-11-11', 2]], t('calendário mostra os lançamentos por dia'));
 
+  // seleção de dias só para o Dashboard: vale mesmo para dia desconsiderado, sem alterar o calendário do ranking
+  const gd = await painelGerencial(s, '2026-11', ['2026-11-05', '2026-11-10']);
+  assert.strictEqual(gd.pessoas.find(p => p.apelido === 'Aninha').lancamentos, 2, t('Dashboard com dias escolhidos'));
+  assert.ok(gd.pessoas.find(p => p.apelido === 'Aninha').fcr < g.pessoas.find(p => p.apelido === 'Aninha').fcr, t('o dia ruim escolhido derruba o FCR da Ana'));
+  assert.deepStrictEqual(gd.diasEscolhidos, ['2026-11-05', '2026-11-10'], t('devolve os dias escolhidos'));
+  assert.strictEqual((await s.entradas({ userId: ana.id })).length, 2, t('calendário do ranking não mudou'));
+
   assert.ok((await s.salvarDiasExcluidos('2026-11', [])).ok, t('limpar exclusões'));
   assert.strictEqual((await s.entradas({ userId: ana.id })).length, 3, t('todos os dias voltam a contar'));
 
