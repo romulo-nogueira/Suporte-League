@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/server.js",
     "start:env": "node --env-file=.env server/server.js",
-    "test": "node test/scoring.test.js && node test/gamificacao.test.js && node test/store.test.js && node test/seguranca.test.js && node test/migracao.test.js && node test/bonecos.test.js && node test/ixc.test.js && node test/gerencial.test.js && node test/premiacao.test.js && node test/niveis.test.js && node test/acessos.test.js && node test/lote.test.js && node test/calendario.test.js",
+    "test": "node test/scoring.test.js && node test/gamificacao.test.js && node test/store.test.js && node test/seguranca.test.js && node test/migracao.test.js && node test/bonecos.test.js && node test/ixc.test.js && node test/gerencial.test.js && node test/premiacao.test.js && node test/niveis.test.js && node test/acessos.test.js && node test/lote.test.js && node test/calendario.test.js && node test/bonus-onus.test.js",
     "demo": "node tools/demo.mjs",
     "migrar": "node --env-file=.env tools/migrar-para-mongo.js"
   },

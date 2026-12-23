@@ -97,8 +97,9 @@
         ...(m.extras && m.extras.length ? [h('div', { class: 'ms-lista' }, ...m.extras.map(tileExtra))] : []));
     }
     function bonusCard(lista) {
-      return h('div', { class: 'card' }, h('b', {}, '💬 Bônus recebidos no mês'),
-        lista.length ? lista.map(b => h('div', { class: 'row', style: 'justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)' }, h('span', {}, dataBR(b.data) + ' · ' + b.motivo), h('b', { class: 'good' }, '+' + nf(b.pontos) + ' pts')))
+      const onus = b => b.pontos < 0;
+      return h('div', { class: 'card' }, h('b', {}, lista.some(onus) ? '💬 Bônus e ônus do mês' : '💬 Bônus recebidos no mês'),
+        lista.length ? lista.map(b => h('div', { class: 'row', style: 'justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)' }, h('span', {}, dataBR(b.data) + ' · ' + (onus(b) && b.tipoNome && !b.motivo.includes(b.tipoNome) ? b.tipoNome + ' · ' : '') + b.motivo), h('b', { class: onus(b) ? 'bad' : 'good' }, (onus(b) ? '−' : '+') + nf(Math.abs(b.pontos)) + ' pts')))
           : h('p', { class: 'muted' }, 'Nenhum bônus neste mês ainda.'));
     }
 
@@ -173,7 +174,7 @@
       const pos = d.posicao;
       const kpis = h('div', { class: 'kpis' },
         kpi('Pontos do dia', conta(ultimo.total, 1, 200), dataBR(ultimo.data)),
-        kpi('Pontos do mês', conta(d.pontosMes, 1, 350), `${d.diasLancados} dia(s) lançado(s)` + (d.pontosDetalhe.sequencia || d.pontosDetalhe.bonus || d.pontosDetalhe.missao ? ` · base ${nf(d.pontosDetalhe.base)} + sequência ${nf(d.pontosDetalhe.sequencia)} + bônus ${nf(d.pontosDetalhe.bonus)}` + (d.pontosDetalhe.missao ? ` + missão ${nf(d.pontosDetalhe.missao)}` : '') : '')),
+        kpi('Pontos do mês', conta(d.pontosMes, 1, 350), `${d.diasLancados} dia(s) lançado(s)` + (d.pontosDetalhe.sequencia || d.pontosDetalhe.bonus || d.pontosDetalhe.onus || d.pontosDetalhe.missao ? ` · base ${nf(d.pontosDetalhe.base)} + sequência ${nf(d.pontosDetalhe.sequencia)} + bônus ${nf(d.pontosDetalhe.bonus)}` + (d.pontosDetalhe.onus ? ` − ônus ${nf(Math.abs(d.pontosDetalhe.onus))}` : '') + (d.pontosDetalhe.missao ? ` + missão ${nf(d.pontosDetalhe.missao)}` : '') : '')),
         kpi('Sua posição', ord(pos.geral), `de ${pos.de} atendentes`),
         kpi('Posição em notas 5', ord(pos.notas5), 'no mês, entre o time'));
 

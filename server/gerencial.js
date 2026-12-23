@@ -46,11 +46,11 @@ async function painelGerencial(store, mes) {
 
   const pessoas = atendentes.map(u => {
     const es = doMes.filter(e => e.userId === u.id).sort((a, b) => a.data.localeCompare(b.data));
-    const p = P.get(u.id) || { total: 0, base: 0, sequencia: 0, bonus: 0, missao: 0, seq: { atual: 0, melhor: 0 } };
+    const p = P.get(u.id) || { total: 0, base: 0, sequencia: 0, bonus: 0, onus: 0, missao: 0, seq: { atual: 0, melhor: 0 } };
     const ag = agregar(es);
     return {
       id: u.id, apelido: u.exibicao, nome: u.nome, avatar: u.avatar,
-      pontos: p.total, base: p.base, sequencia: p.sequencia, bonus: p.bonus, missao: p.missao, melhorSequencia: p.seq.melhor,
+      pontos: p.total, base: p.base, sequencia: p.sequencia, bonus: p.bonus, onus: p.onus, missao: p.missao, melhorSequencia: p.seq.melhor,
       nivel: { nome: nivelDe(p.total, niveisMes).atual.nome, cor: nivelDe(p.total, niveisMes).atual.cor },
       ultimoLancamento: es.length ? es[es.length - 1].data : null,
       porDia: es.map(e => ({ data: e.data, atend: e.atend, registros: e.registros != null ? e.registros : null, os: e.os != null ? e.os : null, fcr: e.fcr, tma: e.tmaSeg, csat: e.csatMedia, avaliacoes: S5.reduce((s, k) => s + (e.notas[k] || 0), 0), pontos: e.total })),

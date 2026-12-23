@@ -67,7 +67,7 @@ async function painelAtendente(store, userId, mes) {
   const meus = doMes.filter(e => e.userId === userId).sort((a, b) => a.data.localeCompare(b.data));
   const ultimo = meus[meus.length - 1] || null;
   const pontosMes = pontos.get(userId) || 0;
-  const meu = P.get(userId) || { base: 0, sequencia: 0, bonus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } };
+  const meu = P.get(userId) || { base: 0, sequencia: 0, bonus: 0, onus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } };
   const diaUltimo = ultimo && meu.seq.dias.find(d => d.data === ultimo.data);
 
   // agregados do mês: CSAT pelas notas somadas; FCR e TMA ponderados por atendimentos
@@ -95,10 +95,10 @@ async function painelAtendente(store, userId, mes) {
   // conquistas usam o histórico inteiro do atendente
   const todasMinhas = await store.entradas({ userId }), todosBonus = await store.listarBonus({ userId });
   return {
-    pontosDetalhe: { base: meu.base, sequencia: meu.sequencia, bonus: meu.bonus, missao: meu.missao },
+    pontosDetalhe: { base: meu.base, sequencia: meu.sequencia, bonus: meu.bonus, onus: meu.onus, missao: meu.missao },
     sequencia: { atual: meu.seq.atual, melhor: meu.seq.melhor, bonusUltimoDia: diaUltimo ? diaUltimo.bonus : 0, ...SEQUENCIA },
     missao,
-    bonusMes: bonusMes.filter(b => b.userId === userId).sort((x, y) => y.data.localeCompare(x.data)).map(b => ({ data: b.data, pontos: b.pontos, motivo: b.motivo, tipo: b.tipo })),
+    bonusMes: bonusMes.filter(b => b.userId === userId).sort((x, y) => y.data.localeCompare(x.data)).map(b => ({ data: b.data, pontos: b.pontos, motivo: b.motivo, tipo: b.tipo, tipoNome: b.tipoNome || null })),
     conquistas: conquistas(todasMinhas, todosBonus, await store.niveisPorMes()),
     mes,
     metas: cfg,

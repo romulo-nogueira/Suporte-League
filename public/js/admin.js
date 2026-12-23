@@ -8,7 +8,7 @@
   /** Administrador: um único botão ("Meu perfil") abre este painel; a 1ª aba é o perfil e as demais são as ferramentas de controle. */
   function abrirAdmin(user) {
     const prevFocus = document.activeElement;
-    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['cal', 'Dias do ranking'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
+    const abas = [['perfil', 'Meu perfil'], ['lanc', 'Lançamento de resultados'], ['ixc', 'Importar IXC'], ['cal', 'Dias do ranking'], ['geral', 'Visão geral'], ['ficha', 'Por atendente'], ['dash', 'Dashboard'], ['metas', 'Metas e regras'], ['bonus', 'Bônus e ônus'], ['missoes', 'Missões'], ['premios', 'Premiação'], ['mural', 'Mural'], ['acessos', 'Acessos'], ['atend', 'Atendentes']];
     const body = h('div', { class: 'm-body' });
     const tabs = h('div', { class: 'm-lateral', role: 'tablist', 'aria-orientation': 'vertical' });
     const GRUPOS = [['Você', ['perfil']], ['Operação', ['lanc', 'ixc', 'cal']], ['Análises', ['geral', 'ficha', 'dash']], ['Regras e prêmios', ['metas', 'bonus', 'missoes', 'premios']], ['Equipe e acesso', ['mural', 'acessos', 'atend']]];
@@ -495,47 +495,105 @@ Salvar mesmo assim?`)) return;
 
   /* ----- aba: bônus manuais ----- */
   async function abaBonus(root) {
-    const B = { mes: hoje().slice(0, 7), atendentes: [], lista: [] };
-    const f = {};
+    const B = { mes: hoje().slice(0, 7), atendentes: [], lista: [], tipos: [], editando: null };
+    const f = {}, t = {};   // f: formulário de lançamento · t: formulário de tipos
     const dataBR = d => d.split('-').reverse().join('/');
+    const ehOnus = b => b.natureza === 'onus' || b.pontos < 0;
+    const tipoAtual = () => B.tipos.find(x => x.id === f.tipo.value) || B.tipos[0];
+    const sinal = b => (ehOnus(b) ? '−' : '+') + nf(Math.abs(b.pontos));
 
     async function carregarLista() { B.lista = (await api('GET', '/admin/bonus?mes=' + B.mes)).bonus; }
+    async function carregarTipos() { B.tipos = (await api('GET', '/admin/bonus-tipos')).tipos; }
     function desenhaLista() {
       f.lista.replaceChildren(B.lista.length
-        ? h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Atendente'), h('th', {}, 'Motivo'), h('th', { class: 'dir' }, 'Pontos'), h('th', {}, ''))),
-          h('tbody', {}, B.lista.map(b => h('tr', {}, h('td', {}, dataBR(b.data)), h('td', {}, b.nome), h('td', {}, (b.tipo === 'elogio' ? '💬 ' : '') + b.motivo), h('td', { class: 'good dir' }, '+' + nf(b.pontos)),
-            h('td', {}, h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (!confirm('Excluir este bônus?')) return; await api('DELETE', '/admin/bonus?id=' + encodeURIComponent(b.id)); await carregarLista(); desenhaLista(); toast('Bônus excluído.'); } }, 'Excluir'))))))
-        : h('p', { class: 'muted' }, 'Nenhum bônus neste mês.'));
+        ? h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Atendente'), h('th', {}, 'Tipo'), h('th', {}, 'Motivo'), h('th', { class: 'dir' }, 'Pontos'), h('th', {}, ''))),
+          h('tbody', {}, B.lista.map(b => h('tr', {}, h('td', {}, dataBR(b.data)), h('td', {}, b.nome),
+            h('td', {}, h('span', { class: ehOnus(b) ? 'tag off' : 'tag ok' }, (b.tipoNome || (b.tipo === 'elogio' ? 'Elogio de cliente' : ehOnus(b) ? 'Ônus' : 'Bônus')))),
+            h('td', {}, b.motivo), h('td', { class: (ehOnus(b) ? 'bad' : 'good') + ' dir' }, sinal(b)),
+            h('td', {}, h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (!confirm(`Excluir este ${ehOnus(b) ? 'ônus' : 'bônus'}?`)) return; await api('DELETE', '/admin/bonus?id=' + encodeURIComponent(b.id)); await carregarLista(); desenhaLista(); toast('Lançamento excluído.'); } }, 'Excluir'))))))
+        : h('p', { class: 'muted' }, 'Nenhum bônus ou ônus neste mês.'));
+    }
+    function atualizaForm() {
+      const tp = tipoAtual(), onus = tp && tp.natureza === 'onus';
+      f.pontos.value = tp ? tp.pontos : '';
+      f.botao.textContent = onus ? 'Aplicar ônus' : 'Conceder bônus';
+      f.botao.className = 'btn ' + (onus ? 'danger' : 'primary');
+      f.aviso.textContent = onus ? 'Ônus é penalização por erro operacional: TIRA pontos do mês, do nível e do ranking.' : 'Bônus é reconhecimento: soma pontos no mês, no nível e no ranking.';
+    }
+    function opcoesTipos() {
+      const grupo = (rot, lista) => lista.length ? h('optgroup', { label: rot }, lista.map(x => h('option', { value: x.id }, (x.id === 'elogio' ? '💬 ' : '') + x.nome))) : '';
+      const atual = f.tipo.value;
+      f.tipo.replaceChildren(grupo('Bônus (soma pontos)', B.tipos.filter(x => x.natureza === 'bonus')), grupo('Ônus (tira pontos)', B.tipos.filter(x => x.natureza === 'onus')));
+      if (B.tipos.some(x => x.id === atual)) f.tipo.value = atual;
     }
     async function conceder() {
       f.msg.textContent = '';
+      const tp = tipoAtual();
       try {
         const r = await api('POST', '/admin/bonus', { userId: f.user.value, data: f.data.value, tipo: f.tipo.value, motivo: f.motivo.value, pontos: num(f.pontos.value) });
-        toast('Bônus de +' + nf(r.bonus.pontos) + ' pts concedido.');
+        toast(tp.natureza === 'onus' ? `Ônus de −${nf(Math.abs(r.bonus.pontos))} pts aplicado.` : `Bônus de +${nf(r.bonus.pontos)} pts concedido.`);
         f.motivo.value = '';
         if (r.bonus.data.startsWith(B.mes)) { await carregarLista(); desenhaLista(); }
       } catch (e) { f.msg.textContent = e.message; }
     }
 
+    /* tipos: lista + criar/editar */
+    function desenhaTipos() {
+      t.lista.replaceChildren(h('table', { class: 'tbl-esq' }, h('thead', {}, h('tr', {}, h('th', {}, 'Tipo'), h('th', {}, 'Natureza'), h('th', { class: 'dir' }, 'Pontos sugeridos'), h('th', {}, ''))),
+        h('tbody', {}, B.tipos.map(x => h('tr', {}, h('td', {}, x.nome), h('td', {}, h('span', { class: x.natureza === 'onus' ? 'tag off' : 'tag ok' }, x.natureza === 'onus' ? 'Ônus' : 'Bônus')), h('td', { class: 'dir' }, nf(x.pontos)),
+          h('td', { style: 'white-space:nowrap' }, x.fixo ? h('span', { class: 'muted' }, 'padrão') : [
+            h('button', { class: 'btn', type: 'button', onclick: () => { B.editando = x.id; t.nome.value = x.nome; t.natureza.value = x.natureza; t.pontos.value = x.pontos; desenhaFormTipo(); t.nome.focus(); } }, 'Editar'), ' ',
+            h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (!confirm(`Excluir o tipo "${x.nome}"? Os lançamentos já feitos continuam.`)) return; try { await api('DELETE', '/admin/bonus-tipos/' + encodeURIComponent(x.id)); await recarregaTipos(); toast('Tipo excluído.'); } catch (e) { toast(e.message); } } }, 'Excluir')]))))));
+    }
+    function desenhaFormTipo() {
+      t.salvar.textContent = B.editando ? 'Salvar tipo' : 'Criar tipo';
+      t.cancelar.hidden = !B.editando;
+    }
+    async function recarregaTipos() { await carregarTipos(); opcoesTipos(); atualizaForm(); desenhaTipos(); }
+    async function salvarTipo() {
+      t.msg.textContent = '';
+      try {
+        const corpo = { nome: t.nome.value, natureza: t.natureza.value, pontos: num(t.pontos.value) };
+        if (B.editando) await api('PUT', '/admin/bonus-tipos/' + encodeURIComponent(B.editando), corpo); else await api('POST', '/admin/bonus-tipos', corpo);
+        toast(B.editando ? 'Tipo atualizado.' : 'Tipo criado.');
+        B.editando = null; t.nome.value = ''; desenhaFormTipo(); await recarregaTipos();
+      } catch (e) { t.msg.textContent = e.message; }
+    }
+
     B.atendentes = (await api('GET', '/admin/atendentes')).atendentes.filter(a => a.ativo);
+    await carregarTipos();
     f.user = h('select', {}, B.atendentes.map(a => h('option', { value: a.id }, a.exibicao)));
     f.data = h('input', { type: 'date', value: hoje() });
-    f.tipo = h('select', { onchange: () => { f.pontos.value = f.tipo.value === 'elogio' ? 10 : 5; } }, h('option', { value: 'elogio' }, '💬 Elogio de cliente'), h('option', { value: 'outro' }, 'Outro bônus'));
-    f.motivo = h('input', { type: 'text', maxlength: '120', placeholder: 'Opcional (ex.: elogio no atendimento de 08/12)' });
+    f.tipo = h('select', { onchange: atualizaForm });
+    f.motivo = h('input', { type: 'text', maxlength: '120', placeholder: 'Opcional (ex.: elogio no atendimento de 08/12 · cliente transferido para a fila errada)' });
     f.pontos = h('input', { type: 'number', min: '0.1', max: '100', step: 'any', value: '10' });
+    f.aviso = h('p', { class: 'muted', style: 'margin:8px 0 0' });
     f.msg = h('p', { class: 'err', role: 'alert' });
+    f.botao = h('button', { type: 'button', onclick: conceder }, 'Conceder bônus');
     f.mes = h('input', { type: 'month', value: B.mes, onchange: async () => { if (!f.mes.value) return; B.mes = f.mes.value; await carregarLista(); desenhaLista(); } });
     f.lista = h('div', { style: 'overflow-x:auto' });
+    t.nome = h('input', { type: 'text', maxlength: '40', placeholder: 'Ex.: Ajudou um colega · Cliente transferido errado' });
+    t.natureza = h('select', {}, h('option', { value: 'bonus' }, 'Bônus (soma pontos)'), h('option', { value: 'onus' }, 'Ônus (tira pontos)'));
+    t.pontos = h('input', { type: 'number', min: '0.1', max: '100', step: 'any', value: '5' });
+    t.msg = h('p', { class: 'err', role: 'alert' });
+    t.salvar = h('button', { class: 'btn primary', type: 'button', onclick: salvarTipo }, 'Criar tipo');
+    t.cancelar = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => { B.editando = null; t.nome.value = ''; desenhaFormTipo(); } }, 'Cancelar');
+    t.lista = h('div', { style: 'overflow-x:auto;margin-bottom:12px' });
     await carregarLista();
+    opcoesTipos(); atualizaForm();
 
     root.replaceChildren(
       !B.atendentes.length ? h('p', { class: 'muted' }, 'Cadastre atendentes primeiro (aba “Atendentes”).') : h('div', {},
-        h('p', { class: 'muted', style: 'margin-bottom:10px' }, 'Bônus é reconhecimento: só soma pontos. Entra nos pontos do mês, no nível e no ranking. O elogio de cliente também libera a conquista 💬.'),
         h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Atendente', f.user), h('label', { class: 'f' }, 'Data', f.data), h('label', { class: 'f' }, 'Tipo', f.tipo), h('label', { class: 'f' }, 'Pontos', f.pontos)),
-        h('label', { class: 'f', style: 'margin-top:12px' }, 'Motivo', f.motivo), f.msg,
-        h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'button', onclick: conceder }, 'Conceder bônus'))),
-      h('div', { class: 'sec' }, 'Bônus concedidos'), h('label', { class: 'f', style: 'max-width:200px;margin-bottom:8px' }, 'Mês', f.mes), f.lista);
-    desenhaLista();
+        h('label', { class: 'f', style: 'margin-top:12px' }, 'Motivo', f.motivo), f.aviso, f.msg,
+        h('div', { class: 'row end' }, f.botao)),
+      h('div', { class: 'sec' }, 'Lançamentos do mês'), h('label', { class: 'f', style: 'max-width:200px;margin-bottom:8px' }, 'Mês', f.mes), f.lista,
+      h('div', { class: 'sec' }, 'Tipos de bônus e ônus'),
+      h('p', { class: 'muted' }, 'Crie os tipos que o time usa. O valor é só uma sugestão: você pode ajustar na hora de lançar. O elogio de cliente também libera a conquista 💬.'),
+      t.lista,
+      h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Nome do tipo', t.nome), h('label', { class: 'f' }, 'Natureza', t.natureza), h('label', { class: 'f' }, 'Pontos sugeridos', t.pontos)),
+      t.msg, h('div', { class: 'row end' }, t.cancelar, t.salvar));
+    desenhaLista(); desenhaTipos();
   }
 
   /* ----- aba 3: atendentes ----- */
