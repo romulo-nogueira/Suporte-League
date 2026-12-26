@@ -55,6 +55,7 @@ function estatico(req, res, url) {
   if (p === '/ranking.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); }   // endereço antigo do ranking
   if (p === '/') p = '/index.html';           // o ranking é a página inicial, aberta a todos
   else if (p === '/area') p = '/area.html';   // login e área individual
+  else if (p === '/guia') p = '/guia.html';   // guia de pontuação
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep) || !MIME[path.extname(file)]) throw erro(404, 'Não encontrado.');
   let a;

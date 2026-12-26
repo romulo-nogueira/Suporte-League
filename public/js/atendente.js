@@ -151,6 +151,7 @@
       /* celular: "Meu perfil / Ver ranking / Sair" ficam atrás do botão ☰ */
       const acoes = h('div', { class: 'acoes' },
         h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
+        h('button', { class: 'btn', onclick: () => location.assign('/guia') }, '📖 Como funciona'),
         h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),
         h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.assign('/'); } }, 'Sair'));
       const btnMenu = h('button', { class: 'btn menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => btnMenu.setAttribute('aria-expanded', String(acoes.classList.toggle('aberto'))) }, '☰ Menu');
