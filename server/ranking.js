@@ -177,13 +177,14 @@ async function painelRanking(store, mes, semPremiacao) {
     ontem = { data: dAnt, lista: dia.map(e => pessoa(e.userId, { pontos: e.total, pos: 1 + dia.filter(x => x.total > e.total).length })) };
   }
 
-  // maiores evoluções: média por dia nos últimos 7 dias lançados contra os 7 anteriores (cada um contra si mesmo)
+  // evolução do time: média por dia nos últimos 7 dias lançados contra os 7 anteriores (cada um contra si mesmo).
+  // Mostra TODOS que têm as duas semanas: de quem mais evoluiu (▲) a quem mais regrediu (▼).
   const rec = new Set(datas.slice(-7)), ant = new Set(datas.slice(-14, -7));
   const media = (id, set) => { const l = todas.filter(e => e.userId === id && set.has(e.data)); return l.length ? l.reduce((s, e) => s + e.total, 0) / l.length : null; };
   const evolucao = [...ativos.keys()].map(id => [id, media(id, rec), media(id, ant)])
-    .filter(([, a, b]) => a != null && b != null && a - b > 0)
+    .filter(([, a, b]) => a != null && b != null)
     .map(([id, a, b]) => pessoa(id, { delta: r1(a - b) }))
-    .sort((x, y) => y.delta - x.delta).slice(0, 3);
+    .sort((x, y) => y.delta - x.delta || x.nome.localeCompare(y.nome, 'pt-BR'));
 
   const missao = missaoRecente(missoes, hojeStr, cfgHoje.indicadores.csat.meta);   // sem dados individuais
   const [prem, mural, extras] = await Promise.all([

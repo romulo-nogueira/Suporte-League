@@ -202,8 +202,12 @@
       h('div', { class: 'rk-duas' },
         mural(d.mural),
         missaoCard(d.missao),
-        h('div', { class: 'card entra', style: '--e:2.1s' }, h('h2', {}, '📈 Maiores evoluções'), h('p', { class: 'muted' }, 'Últimos 7 dias contra os 7 anteriores, cada um contra a própria média.'),
-          d.evolucao.length ? d.evolucao.map((p, i) => h('div', { class: 'rk-linha ent', style: `--i:${i};--base:2.4s` }, avatar(p, 44), h('span', { class: 'nm' }, p.nome), h('b', { class: 'good' }, h('span', { class: 'seta' }, '▲'), ' +' + nf(p.delta) + ' pts/dia'))) : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Aparece quando houver pelo menos duas semanas de dados.'))));
+        h('div', { class: 'card entra', style: '--e:2.1s' }, h('h2', {}, '📈 Evolução do time'), h('p', { class: 'muted' }, 'Últimos 7 dias contra os 7 anteriores: quanto cada um evoluiu (▲) ou regrediu (▼) na própria média de pontos por dia.'),
+          d.evolucao.length ? h('div', { class: 'evo-lista' }, d.evolucao.map((p, i) => {
+            const cls = p.delta > 0 ? 'good' : p.delta < 0 ? 'bad' : 'muted', seta = p.delta > 0 ? '▲' : p.delta < 0 ? '▼' : '＝';
+            return h('div', { class: 'rk-linha ent', style: `--i:${Math.min(i, 8)};--base:2.4s` }, avatar(p, 44), h('span', { class: 'nm' }, p.nome),
+              h('b', { class: cls }, h('span', { class: 'seta' }, seta), ' ' + (p.delta > 0 ? '+' : p.delta < 0 ? '−' : '') + nf(Math.abs(p.delta)) + ' pts/dia'));
+          })) : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Aparece quando houver pelo menos duas semanas de dados.'))));
   }
 
   let assinatura = '', lider = null;
