@@ -246,6 +246,10 @@ async function api(req, res, url) {
       return json(res, 200, r);
     }
 
+    if (rota === 'GET /api/admin/bonus-tipos') return json(res, 200, { tipos: await store.listarTiposBonus() });
+    if (rota === 'POST /api/admin/bonus-tipos') return resposta(res, await store.salvarTipoBonus(null, await corpo(req)));
+    if (req.method === 'PUT' && /^bonus-tipos\/[^/]+$/.test(p)) return resposta(res, await store.salvarTipoBonus(decodeURIComponent(p.split('/')[1]), await corpo(req)), 400);
+    if (req.method === 'DELETE' && /^bonus-tipos\/[^/]+$/.test(p)) return resposta(res, await store.excluirTipoBonus(decodeURIComponent(p.split('/')[1])));
     if (rota === 'GET /api/admin/bonus') {
       const mes = validaMes(url);
       const nomes = new Map((await store.listarAtendentes()).map(a => [a.id, a.exibicao]));
@@ -278,7 +282,12 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true });
     }
 
-    if (rota === 'GET /api/admin/gerencial') return json(res, 200, await painelGerencial(store, validaMes(url)));
+    if (rota === 'GET /api/admin/gerencial') {
+      const mes = validaMes(url), lista = url.searchParams.get('dias');
+      const dias = lista == null ? null : lista.split(',').filter(Boolean);
+      if (dias && (dias.length > 31 || dias.some(d => !/^\d{4}-\d{2}-\d{2}$/.test(d) || !d.startsWith(mes + '-')))) throw erro(400, 'Dias inválidos.');
+      return json(res, 200, await painelGerencial(store, mes, dias));
+    }
     /* acessos: quem está online agora, quantos acessos o mês teve e o histórico por pessoa */
     if (rota === 'GET /api/admin/acessos') {
       const mes = validaMes(url), agora = Date.now();

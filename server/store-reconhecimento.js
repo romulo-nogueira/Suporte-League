@@ -5,20 +5,59 @@ const { hoje } = require('./datas.js');
 const COMENTARIO_MAX = 140, COMENTARIO_POR_DIA = 5;
 
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Tipos que sempre existem (não podem ser editados nem apagados). O elogio de cliente também libera a conquista 💬. */
+const TIPOS_FIXOS = [
+  { id: 'elogio', nome: 'Elogio de cliente', natureza: 'bonus', pontos: 10, fixo: true },
+  { id: 'outro', nome: 'Outro bônus', natureza: 'bonus', pontos: 5, fixo: true },
+  { id: 'erro_operacional', nome: 'Erro operacional', natureza: 'onus', pontos: 5, fixo: true }
+];
 
 class Reconhecimento {
-  /* ----- bônus manuais (reconhecimento: só somam pontos, nunca tiram) ----- */
+  /* ----- bônus e ônus manuais -----
+   * Bônus (reconhecimento) soma pontos; ônus (penalização por erro operacional) tira pontos. Os dois entram nos pontos do mês, no nível e no ranking.
+   * Cada lançamento guarda os pontos com sinal (ônus = negativo), o tipo e o nome do tipo (para continuar legível se o tipo for apagado). */
   listarBonus(filtro) { return this.d.listBonus(filtro); }
+
+  /** Tipos disponíveis: os 3 fixos do sistema + os criados pela supervisão. `pontos` é só o valor sugerido no formulário. */
+  async listarTiposBonus() {
+    const custom = (await this.d.listTiposBonus()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return [...TIPOS_FIXOS, ...custom.map(t => ({ ...t, fixo: false }))];
+  }
+  async salvarTipoBonus(id, d) {
+    const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (nome.length < 2) return { erro: 'Dê um nome ao tipo (mínimo 2 letras).' };
+    const natureza = d.natureza === 'onus' ? 'onus' : 'bonus';
+    const pontos = Math.round(Number(d.pontos) * 10) / 10;
+    if (!(pontos > 0 && pontos <= 100)) return { erro: 'Os pontos sugeridos devem ficar entre 0,1 e 100.' };
+    const todos = await this.listarTiposBonus();
+    if (id && TIPOS_FIXOS.some(t => t.id === id)) return { erro: 'Os tipos padrão do sistema não podem ser alterados.' };
+    const atual = id ? todos.find(t => t.id === id) : null;
+    if (id && !atual) return { erro: 'Tipo não encontrado.' };
+    if (todos.some(t => t.id !== id && t.nome.toLowerCase() === nome.toLowerCase())) return { erro: 'Já existe um tipo com esse nome.' };
+    if (todos.filter(t => !t.fixo).length >= 40 && !atual) return { erro: 'Limite de 40 tipos criados.' };
+    const t = { id: atual ? atual.id : crypto.randomUUID(), nome, natureza, pontos, criadoEm: atual ? atual.criadoEm : new Date().toISOString() };
+    await this.d.saveTipoBonus(t);
+    return { tipo: { ...t, fixo: false } };
+  }
+  async excluirTipoBonus(id) {
+    if (TIPOS_FIXOS.some(t => t.id === id)) return { erro: 'Os tipos padrão do sistema não podem ser excluídos.' };
+    if (!(await this.d.listTiposBonus()).some(t => t.id === id)) return { erro: 'Tipo não encontrado.' };
+    await this.d.deleteTipoBonus(id);   // os lançamentos já feitos com esse tipo continuam (guardam o nome)
+    return { ok: true };
+  }
+
   async concederBonus(d) {
     const data = String(d.data || '');
     if (!DATA_RE.test(data)) return { erro: 'Data inválida.' };
     const u = await this.userById(String(d.userId || ''));
     if (!u || u.papel !== 'atendente') return { erro: 'Atendente não encontrado.' };
-    const pontos = Number(d.pontos);
-    if (!(pontos > 0 && pontos <= 100)) return { erro: 'Os pontos do bônus devem ficar entre 0,1 e 100.' };
-    const tipo = d.tipo === 'elogio' ? 'elogio' : 'outro';
-    const motivo = String(d.motivo || '').trim().slice(0, 120) || (tipo === 'elogio' ? 'Elogio de cliente' : 'Bônus');
-    const b = { id: crypto.randomUUID(), userId: u.id, data, pontos: Math.round(pontos * 10) / 10, tipo, motivo, criadoEm: new Date().toISOString() };
+    const tipo = (await this.listarTiposBonus()).find(t => t.id === String(d.tipo || 'outro'));
+    if (!tipo) return { erro: 'Tipo de bônus/ônus inválido.' };
+    const valor = Number(d.pontos);   // sempre informado como número positivo; o ônus é gravado negativo
+    if (!(valor > 0 && valor <= 100)) return { erro: `Os pontos do ${tipo.natureza === 'onus' ? 'ônus' : 'bônus'} devem ficar entre 0,1 e 100.` };
+    const motivo = String(d.motivo || '').trim().slice(0, 120) || (tipo.id === 'outro' ? 'Bônus' : tipo.nome);
+    const pontos = Math.round(valor * 10) / 10 * (tipo.natureza === 'onus' ? -1 : 1);
+    const b = { id: crypto.randomUUID(), userId: u.id, data, pontos, tipo: tipo.id, tipoNome: tipo.nome, natureza: tipo.natureza, motivo, criadoEm: new Date().toISOString() };
     await this.d.saveBonus(b);
     return { bonus: b };
   }

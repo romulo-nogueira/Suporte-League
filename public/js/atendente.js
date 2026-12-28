@@ -97,8 +97,9 @@
         ...(m.extras && m.extras.length ? [h('div', { class: 'ms-lista' }, ...m.extras.map(tileExtra))] : []));
     }
     function bonusCard(lista) {
-      return h('div', { class: 'card' }, h('b', {}, '💬 Bônus recebidos no mês'),
-        lista.length ? lista.map(b => h('div', { class: 'row', style: 'justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)' }, h('span', {}, dataBR(b.data) + ' · ' + b.motivo), h('b', { class: 'good' }, '+' + nf(b.pontos) + ' pts')))
+      const onus = b => b.pontos < 0;
+      return h('div', { class: 'card' }, h('b', {}, lista.some(onus) ? '💬 Bônus e ônus do mês' : '💬 Bônus recebidos no mês'),
+        lista.length ? lista.map(b => h('div', { class: 'row', style: 'justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)' }, h('span', {}, dataBR(b.data) + ' · ' + (onus(b) && b.tipoNome && !b.motivo.includes(b.tipoNome) ? b.tipoNome + ' · ' : '') + b.motivo), h('b', { class: onus(b) ? 'bad' : 'good' }, (onus(b) ? '−' : '+') + nf(Math.abs(b.pontos)) + ' pts')))
           : h('p', { class: 'muted' }, 'Nenhum bônus neste mês ainda.'));
     }
 
@@ -142,6 +143,35 @@
         h('div', { class: 'row' }, campo, h('button', { class: 'btn primary', type: 'button', onclick: enviar }, 'Enviar')), msg);
     }
 
+    /* consolidado do mês: os mesmos indicadores do dia, agora somando/ponderando o mês inteiro, com a meta e a situação */
+    function consolidado(d) {
+      const { metas, mensal: m } = d, I = metas.indicadores;
+      const extra = k => ({
+        csat: `${nf(m.avaliacoes, 0)} avaliações` + (m.diasSemCsat ? ` · ${m.diasSemCsat} dia(s) sem avaliação` : ''),
+        fcr: (m.os != null && m.osRegistros > 0 ? `${nf(m.os, 0)} OS em ${nf(m.osRegistros, 0)} registros · ` : '') + 'FCR = (registros − OS) ÷ registros',
+        qual: `${m.registros == null ? '–' : nf(m.registros, 0)} registros no IXC ÷ ${nf(m.atend, 0)} atendimentos no OPA`,
+        tma: 'menor é melhor', prod: `${nf(m.atend, 0)} atendimentos no mês`
+      })[k] || '';
+      return h('div', { class: 'kpis' }, Scoring.indicadoresDe(metas).map(k => {
+        const i = I[k], st = situacao(i, m[k]);
+        return h('div', { class: 'card kpi' },
+          h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, i.nome), st && h('span', { class: st[1] }, st[0])),
+          h('div', { class: 'big' }, fmt(k, m[k])),
+          h('div', { class: 'muted' }, `Meta ${fmt(k, i.meta)}`), h('div', { class: 'muted', style: 'font-size:12px' }, extra(k)));
+      }));
+    }
+    /* dia a dia do mês, com o total no rodapé */
+    function diaADia(d) {
+      const m = d.mensal, num = v => (v == null ? '–' : nf(v, 0));
+      const cab = ['Dia', 'Volume OPA', 'Registros IXC', 'Viraram OS', 'FCR', 'CSAT', 'Avaliações', 'TMA', 'Pontos'];
+      const lin = (rot, x, forte) => h('tr', forte ? { style: 'border-top:2px solid var(--line);font-weight:700' } : {},
+        h('td', { style: 'text-align:left' }, rot), h('td', {}, num(x.atend)), h('td', {}, num(x.registros)), h('td', {}, num(x.os)), h('td', {}, fmt('fcr', x.fcr)),
+        h('td', {}, fmt('csat', x.csat)), h('td', {}, num(x.avaliacoes)), h('td', {}, fmt('tma', x.tma)), h('td', {}, x.pontos == null ? '–' : nf(x.pontos, 1)));
+      return h('div', { class: 'card', style: 'overflow-x:auto' }, h('table', { style: 'min-width:640px' },
+        h('thead', {}, h('tr', {}, cab.map((c, i) => h('th', { style: i ? '' : 'text-align:left' }, c)))),
+        h('tbody', {}, d.porDia.map(x => lin(dataBR(x.data).slice(0, 5), x)), lin('Mês', { atend: m.atend, registros: m.registros, os: m.os, fcr: m.fcr, csat: m.csat, avaliacoes: m.avaliacoes, tma: m.tma, pontos: d.pontosMes }, true))));
+    }
+
     function desenha(d) {
       const { metas, ultimo, mensal } = d, I = metas.indicadores, N = d.nivel;
       const progresso = N.proximo ? Math.min(100, (d.pontosMes - N.atual.min) / (N.proximo.min - N.atual.min) * 100) : 100;
@@ -151,6 +181,7 @@
       /* celular: "Meu perfil / Ver ranking / Sair" ficam atrás do botão ☰ */
       const acoes = h('div', { class: 'acoes' },
         h('button', { class: 'btn', onclick: () => window.UI.abrirPerfil(user, carrega) }, '✏️ Meu perfil'),
+        h('button', { class: 'btn', onclick: () => location.assign('/guia') }, '📖 Como funciona'),
         h('button', { class: 'btn', onclick: () => api('GET', '/ranking-link').then(r => location.assign(r.caminho), () => location.assign('/')) }, '📊 Ver ranking'),
         h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); location.assign('/'); } }, 'Sair'));
       const btnMenu = h('button', { class: 'btn menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => btnMenu.setAttribute('aria-expanded', String(acoes.classList.toggle('aberto'))) }, '☰ Menu');
@@ -173,7 +204,7 @@
       const pos = d.posicao;
       const kpis = h('div', { class: 'kpis' },
         kpi('Pontos do dia', conta(ultimo.total, 1, 200), dataBR(ultimo.data)),
-        kpi('Pontos do mês', conta(d.pontosMes, 1, 350), `${d.diasLancados} dia(s) lançado(s)` + (d.pontosDetalhe.sequencia || d.pontosDetalhe.bonus || d.pontosDetalhe.missao ? ` · base ${nf(d.pontosDetalhe.base)} + sequência ${nf(d.pontosDetalhe.sequencia)} + bônus ${nf(d.pontosDetalhe.bonus)}` + (d.pontosDetalhe.missao ? ` + missão ${nf(d.pontosDetalhe.missao)}` : '') : '')),
+        kpi('Pontos do mês', conta(d.pontosMes, 1, 350), `${d.diasLancados} dia(s) lançado(s)` + (d.pontosDetalhe.sequencia || d.pontosDetalhe.bonus || d.pontosDetalhe.onus || d.pontosDetalhe.missao ? ` · base ${nf(d.pontosDetalhe.base)} + sequência ${nf(d.pontosDetalhe.sequencia)} + bônus ${nf(d.pontosDetalhe.bonus)}` + (d.pontosDetalhe.onus ? ` − ônus ${nf(Math.abs(d.pontosDetalhe.onus))}` : '') + (d.pontosDetalhe.missao ? ` + missão ${nf(d.pontosDetalhe.missao)}` : '') : '')),
         kpi('Sua posição', ord(pos.geral), `de ${pos.de} atendentes`),
         kpi('Posição em notas 5', ord(pos.notas5), 'no mês, entre o time'));
 
@@ -193,6 +224,8 @@
         h('div', { class: 'sec' }, 'Resumo'), kpis, h('div', { style: 'margin-top:12px' }, nivelCard), h('div', { class: 'duas', style: 'margin-top:12px' }, sequenciaCard(d.sequencia, ultimo), bonusCard(d.bonusMes)), h('div', { style: 'margin-top:12px' }, window.Premiacao.cartao(d.premiacao, { avatar: window.UI.avatar })), h('div', { style: 'margin-top:12px' }, missaoCard(d.missao)), h('div', { style: 'margin-top:12px' }, window.UI.muralCard(false)),
         ultimo.trava ? h('div', { class: 'aviso', style: 'margin-top:12px' }, `No dia ${dataBR(ultimo.data)} o CSAT ficou abaixo de ${nf(metas.travaCsatMin, 1)}: o TMA valeu metade.`) : '',
         h('div', { class: 'sec' }, `Indicadores do último dia lançado (${dataBR(ultimo.data)})`), inds,
+        h('div', { class: 'sec' }, `Consolidado do mês (${mes.split('-').reverse().join('/')} · ${mensal.dias} dia(s) lançado(s))`), consolidado(d),
+        h('div', { class: 'sec' }, 'Dia a dia'), diaADia(d),
         h('div', { class: 'sec' }, 'Evolução diária (pontos por dia)'), h('div', { class: 'card' }, grafico(d.evolucao, metas.teto)),
         h('div', { class: 'sec' }, 'Suas avaliações de CSAT'),
         h('div', { class: 'duas' }, h('div', { class: 'card' }, h('b', {}, 'Dia ' + dataBR(ultimo.data)), barras(ultimo.notas)), h('div', { class: 'card' }, h('b', {}, 'Mês'), barras(d.notasMes))),
