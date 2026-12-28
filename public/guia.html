@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como funciona a pontuação · Suporte League</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="guia-pg">
+<main class="guia">
+  <p><a href="/area">← Voltar</a></p>
+  <h1>🏆 Como funciona a pontuação</h1>
+  <p class="lead">Todo dia você ganha uma <b>nota de 0 a 120</b>, calculada com 4 indicadores. <b>100 = bateu a meta.</b> Os pontos dos dias se somam no mês e definem o ranking e o seu nível.</p>
+
+  <h2>1. Os 4 indicadores</h2>
+  <div class="guia-grade">
+    <div class="g-card"><b>😊 CSAT</b><p>A média das notas (1 a 5) que os clientes deram no dia.</p><p class="g-meta">Meta 4,5 · peso 30%</p><p>Cada 0,1 acima da meta: <b>+5</b> pontos. Cada 0,1 abaixo: <b>−5</b>.</p></div>
+    <div class="g-card"><b>✅ FCR</b><p>Quantos registros foram resolvidos <u>sem virar OS</u>.<br><code>(registros − OS) ÷ registros</code></p><p class="g-meta">Meta 80% · peso 25%</p><p>Cada 1 ponto percentual a mais: <b>+2</b>. A menos: <b>−2</b>.</p></div>
+    <div class="g-card"><b>📝 Qualidade de registro</b><p>Quanto do que foi atendido ficou registrado.<br><code>registros no IXC ÷ atendimentos no OPA</code></p><p class="g-meta">Meta 95% · peso 25%</p><p>Cada 1 ponto percentual a mais: <b>+2</b>. A menos: <b>−2</b>.</p></div>
+    <div class="g-card"><b>⏱️ TMA</b><p>Tempo médio de atendimento. Aqui <b>menos é melhor</b>.</p><p class="g-meta">Meta 6:00 · peso 20%</p><p>Cada 1 minuto a menos: <b>+2</b>. Cada minuto a mais: <b>−2</b>.</p></div>
+  </div>
+
+  <h2>2. Pontos de cada indicador</h2>
+  <p>Na meta o indicador vale <b>100</b>. Para cada “degrau” melhor, soma; para cada degrau pior, subtrai. O resultado fica sempre entre <b>0 e 120</b>.</p>
+  <p class="g-conta">pontos = 100 ± (quanto passou da meta ÷ tamanho do degrau) × pontos do degrau</p>
+
+  <h2>3. A nota do dia</h2>
+  <p>É a média dos 4 indicadores, <b>cada um com o seu peso</b> (30% + 25% + 25% + 20% = 100%).</p>
+  <div class="g-exemplo">
+    <b>Exemplo:</b> CSAT 4,6 · FCR 85% · Qualidade 97% · TMA 5:30
+    <table>
+      <tr><th>Indicador</th><th>Conta</th><th>Pontos</th><th>Peso</th></tr>
+      <tr><td>CSAT 4,6</td><td>100 + (0,1 ÷ 0,1) × 5</td><td>105</td><td>30%</td></tr>
+      <tr><td>FCR 85%</td><td>100 + (5 ÷ 1) × 2</td><td>110</td><td>25%</td></tr>
+      <tr><td>Qualidade 97%</td><td>100 + (2 ÷ 1) × 2</td><td>104</td><td>25%</td></tr>
+      <tr><td>TMA 5:30</td><td>100 + (30 s ÷ 60 s) × 2</td><td>101</td><td>20%</td></tr>
+    </table>
+    <p><b>Nota do dia = 105×30% + 110×25% + 104×25% + 101×20% = 105,2 pontos.</b></p>
+  </div>
+
+  <h2>4. Duas regras especiais</h2>
+  <ul>
+    <li><b>Trava de CSAT:</b> se a média do dia ficar <b>abaixo de 4,0</b>, os pontos do TMA <b>valem metade</b> naquele dia. (Ex.: com CSAT 3,9 e os mesmos outros números, o CSAT vale 70, o TMA cai de 101 para 50,5 e a nota do dia cai de 105,2 para 84,6.)</li>
+    <li><b>Dia sem avaliações:</b> se nenhum cliente avaliou, o CSAT não entra e o peso dele é dividido entre os outros indicadores. Ninguém é punido por falta de nota.</li>
+  </ul>
+
+  <h2>5. Pontos do mês</h2>
+  <p class="g-conta">pontos do mês = soma das notas dos dias + sequência + bônus − ônus + missão</p>
+  <ul>
+    <li>🔥 <b>Sequência:</b> dia com <b>100 pontos ou mais</b> mantém a sequência. Do 2º dia seguido em diante o dia ganha um extra: <b>+5, +10, +15, +20, +25</b> (teto). Um dia abaixo de 100 zera, e a sequência recomeça a cada mês. Folgas e fins de semana não quebram.</li>
+    <li>🚀 <b>Missão da semana:</b> se <b>todos</b> que tiveram dias lançados na semana (segunda a domingo) fecharem com CSAT semanal na meta, <b>todos eles ganham +20</b>.</li>
+    <li>🎁 <b>Bônus:</b> reconhecimentos dados pela supervisão (elogio de cliente, por exemplo) <b>somam</b> pontos.</li>
+    <li>⚠️ <b>Ônus:</b> penalização por erro operacional dada pela supervisão: <b>tira</b> pontos.</li>
+  </ul>
+
+  <h2>6. Níveis e ranking</h2>
+  <div class="g-niveis">
+    <span style="--c:#B5651D">◆ Bronze<small>0</small></span><span style="--c:#8A97A8">◆ Prata<small>1.500</small></span><span style="--c:#D9A400">◆ Ouro<small>2.000</small></span><span style="--c:#18A0D0">◆ Diamante<small>2.400</small></span>
+  </div>
+  <p>Os níveis são pensados para um mês de 22 dias apurados. Se o mês começa no meio, a supervisão ajusta os valores na mesma proporção. O <b>ranking</b> ordena todo mundo pelos pontos do mês. Dias que a supervisão desconsiderar (por exemplo, uma instabilidade do sistema) <b>não entram</b> na conta.</p>
+
+  <h2>7. Simule o seu dia</h2>
+  <form id="sim" class="g-sim">
+    <label>Avaliações 5★ <input type="number" min="0" value="12" data-n="5"></label>
+    <label>4★ <input type="number" min="0" value="8" data-n="4"></label>
+    <label>3★ <input type="number" min="0" value="0" data-n="3"></label>
+    <label>2★ <input type="number" min="0" value="0" data-n="2"></label>
+    <label>1★ <input type="number" min="0" value="0" data-n="1"></label>
+    <label>FCR (%) <input type="number" min="0" max="100" step="any" value="85" id="s-fcr"></label>
+    <label>Qualidade de registro (%) <input type="number" min="0" max="200" step="any" value="97" id="s-qual"></label>
+    <label>TMA (minutos) <input type="number" min="0" step="any" value="5" id="s-min"></label>
+    <label>TMA (segundos) <input type="number" min="0" max="59" step="any" value="30" id="s-seg"></label>
+  </form>
+  <div id="sim-out" class="g-out" aria-live="polite"></div>
+  <p class="g-nota">Os valores deste guia (metas, pesos e níveis) são os padrão do sistema. A supervisão pode ajustá-los na aba “Metas e regras”; cada dia vale pela regra que estava em vigor nele.</p>
+</main>
+<footer class="rodape">Desenvolvido por Romulo Nogueira</footer>
+<script src="js/scoring.js"></script>
+<script src="js/guia.js"></script>
+</body>
+</html>
