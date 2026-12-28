@@ -56,18 +56,19 @@ function pontosPorUsuario(entradasMes, bonusMes, missoesPagas = []) {
   const out = new Map();
   for (const [id, es] of grupos) {
     const seq = sequenciaDoMes(es);
-    out.set(id, { base: es.reduce((s, e) => s + e.total, 0), sequencia: seq.dias.reduce((s, d) => s + d.bonus, 0), bonus: 0, missao: 0, seq });
+    out.set(id, { base: es.reduce((s, e) => s + e.total, 0), sequencia: seq.dias.reduce((s, d) => s + d.bonus, 0), bonus: 0, onus: 0, missao: 0, seq });
   }
   for (const b of bonusMes) {
-    vazio(out, b.userId).bonus += b.pontos;
+    const v = vazio(out, b.userId);
+    if (b.pontos < 0) v.onus += b.pontos; else v.bonus += b.pontos;   // ônus guardado com sinal negativo
   }
   for (const m of missoesPagas) for (const id of m.participantes) vazio(out, id).missao += m.bonus;
-  for (const v of out.values()) { v.total = r1(v.base + v.sequencia + v.bonus + v.missao); v.base = r1(v.base); v.sequencia = r1(v.sequencia); v.bonus = r1(v.bonus); v.missao = r1(v.missao); }
+  for (const v of out.values()) { v.total = r1(v.base + v.sequencia + v.bonus + v.onus + v.missao); v.onus = r1(v.onus); v.base = r1(v.base); v.sequencia = r1(v.sequencia); v.bonus = r1(v.bonus); v.missao = r1(v.missao); }
   return out;
 }
 
 function vazio(mapa, id) {
-  if (!mapa.has(id)) mapa.set(id, { base: 0, sequencia: 0, bonus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } });
+  if (!mapa.has(id)) mapa.set(id, { base: 0, sequencia: 0, bonus: 0, onus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } });
   return mapa.get(id);
 }
 
@@ -148,7 +149,7 @@ function conquistas(entradas, bonus, niveisPorMes) {   // niveisPorMes: Map mês
     seqAtual = sq.atual;
     const eventos = [
       ...meses.get(m).map(e => ({ data: e.data, pts: e.total + (bonusPorDia.get(e.data) || 0) })),
-      ...bonus.filter(b => mesDe(b.data) === m).map(b => ({ data: b.data, pts: b.pontos }))
+      ...bonus.filter(b => b.pontos > 0 && mesDe(b.data) === m).map(b => ({ data: b.data, pts: b.pontos }))
     ].sort(porData);
     let acum = 0;
     const nv = (niveisPorMes && niveisPorMes.get(m)) || NIVEIS, minOuro = nv.find(n => n.id === 'ouro').min, minDiamante = nv.find(n => n.id === 'diamante').min;

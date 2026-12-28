@@ -18,6 +18,7 @@ class JsonDriver {
     if (!this.db.niveisMes) this.db.niveisMes = [];   // ... e do ajuste dos níveis por mês
     if (!this.db.premios) this.db.premios = [];   // ... e da premiação mensal
     if (!this.db.diasExcluidos) this.db.diasExcluidos = [];   // ... e dos dias desconsiderados no ranking
+    if (!this.db.tiposBonus) this.db.tiposBonus = [];   // ... e dos tipos de bônus/ônus criados pela supervisão
     if (!this.db.ixc) this.db.ixc = [];   // ... e da importação da base do IXC
     this._save();
   }
@@ -151,7 +152,16 @@ class JsonDriver {
     this._save();
   }
 
-  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [], premios: [], niveisMes: [], acessos: [], diasExcluidos: [] }; this._save(); }
+  /** Tipos de bônus/ônus criados pela supervisão: { id, nome, natureza: 'bonus' | 'onus', pontos (valor sugerido), criadoEm } */
+  async listTiposBonus() { return this.db.tiposBonus.map(x => ({ ...x })); }
+  async saveTipoBonus(t) {
+    const i = this.db.tiposBonus.findIndex(x => x.id === t.id);
+    if (i >= 0) this.db.tiposBonus[i] = t; else this.db.tiposBonus.push(t);
+    this._save();
+  }
+  async deleteTipoBonus(id) { this.db.tiposBonus = this.db.tiposBonus.filter(x => x.id !== id); this._save(); }
+
+  async dropAll() { this.db = { users: [], configs: [], entries: [], bonus: [], missoes: [], comentarios: [], ixc: [], premios: [], niveisMes: [], acessos: [], diasExcluidos: [], tiposBonus: [] }; this._save(); }
 }
 
 module.exports = JsonDriver;
