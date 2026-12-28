@@ -754,3 +754,4 @@ body:has(#app) { background: radial-gradient(900px 420px at 15% -5%, color-mix(i
 /* evolução do time: todos os atendentes, em colunas quando há espaço */
 .evo-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); column-gap: 18px; }
 .evo-lista .bad { color: var(--bad); }
+.cal-dia:disabled { cursor: default; transform: none; border-color: var(--line); }

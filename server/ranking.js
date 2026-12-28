@@ -4,6 +4,7 @@
 const Scoring = require('../public/js/scoring.js');
 const { NIVEIS, nivelDe, SEQUENCIA, MISSAO, pontosPorUsuario, conquistas, addDias, segundaDe, limitesDoMes, missoesSemanais, missoesPagasNoMes } = require('./gamificacao.js');
 const { hoje } = require('./store.js');
+const { agregar } = require('./gerencial.js');
 
 const r1 = n => Math.round(n * 10) / 10;
 const somaNotas = es => { const t = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; for (const e of es) for (const k of [1, 2, 3, 4, 5]) t[k] += e.notas[k] || 0; return t; };
@@ -70,19 +71,16 @@ async function painelAtendente(store, userId, mes) {
   const meu = P.get(userId) || { base: 0, sequencia: 0, bonus: 0, missao: 0, seq: { dias: [], atual: 0, melhor: 0 } };
   const diaUltimo = ultimo && meu.seq.dias.find(d => d.data === ultimo.data);
 
-  // agregados do mês: CSAT pelas notas somadas; FCR e TMA ponderados por atendimentos
-  const notasMes = somaNotas(meus), nAval = Object.values(notasMes).reduce((a, b) => a + b, 0);
-  const atend = meus.reduce((s, e) => s + e.atend, 0);
-  const pond = f => (atend ? meus.reduce((s, e) => s + f(e) * e.atend, 0) / atend : meus.length ? meus.reduce((s, e) => s + f(e), 0) / meus.length : null);
+  // consolidado do mês: mesmas contas do painel gerencial (CSAT pelas notas somadas; FCR = registros sem OS ÷ registros; TMA ponderado pelo volume)
+  const notasMes = somaNotas(meus);
+  const ag = agregar(meus);
   const mensal = meus.length ? {
-    csat: nAval ? Math.round(Scoring.csatMedia(notasMes) * 100) / 100 : null,
-    fcr: Math.round(pond(e => e.fcr) * 10) / 10,
-    tma: Math.round(pond(e => e.tmaSeg)),
-    os: meus.some(e => e.os != null) ? meus.reduce((s, e) => s + (e.os || 0), 0) : null,   // registros que viraram OS (só dos dias com a base do IXC importada)
-    osRegistros: meus.filter(e => e.os != null).reduce((s, e) => s + e.registros, 0),
-    prod: Math.round(atend / meus.length * 10) / 10,   // volume médio por dia (OPA)
-    qual: (() => { const c = meus.filter(e => e.registros != null); const a = c.reduce((s, e) => s + e.atend, 0); return a ? Math.round(c.reduce((s, e) => s + e.registros, 0) / a * 1000) / 10 : null; })()   // registros IXC ÷ atendimentos OPA
+    csat: ag.csat, fcr: ag.fcr, tma: ag.tma, qual: ag.qual,
+    os: ag.os, osRegistros: ag.osRegistros,   // registros que viraram OS (só dos dias com a base do IXC importada)
+    prod: Math.round(ag.atend / meus.length * 10) / 10,   // volume médio por dia (OPA)
+    atend: ag.atend, registros: ag.registros, avaliacoes: ag.avaliacoes, dias: ag.dias, diasSemCsat: ag.diasSemCsat
   } : null;
+  const porDia = meus.map(e => ({ data: e.data, atend: e.atend, registros: e.registros != null ? e.registros : null, os: e.os != null ? e.os : null, fcr: e.fcr, tma: e.tmaSeg, csat: e.csatMedia, avaliacoes: Object.values(e.notas).reduce((x, n) => x + (n || 0), 0), pontos: e.total }));
 
   const cfg = await store.configNaData(ultimo ? ultimo.data : mes + '-28');
 
@@ -103,7 +101,7 @@ async function painelAtendente(store, userId, mes) {
     mes,
     metas: cfg,
     ultimo: ultimo && { data: ultimo.data, total: ultimo.total, bonusSequencia: diaUltimo ? diaUltimo.bonus : 0, pontos: ultimo.pontos, trava: ultimo.trava, valores: { csat: ultimo.csatMedia, fcr: ultimo.fcr, tma: ultimo.tmaSeg, prod: ultimo.atend, qual: ultimo.registros != null && ultimo.atend > 0 ? Scoring.qualidade(ultimo.registros, ultimo.atend) : null, registros: ultimo.registros != null ? ultimo.registros : null, os: ultimo.os != null ? ultimo.os : null }, notas: ultimo.notas },
-    mensal,
+    mensal, porDia,
     pontosMes,
     diasLancados: meus.length,
     premiacao: await (async () => {
